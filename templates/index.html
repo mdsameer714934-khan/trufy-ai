@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trufy AI • Deepfake Forensics Studio</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        }
+
+        body {
+            background: #060911;
+            color: #f1f5f9;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .app-shell {
+            max-width: 1060px;
+            margin: 0 auto;
+        }
+
+        .topbar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            padding: 14px 22px;
+            background: #0f172a;
+            border: 1px solid #1e293b;
+            border-radius: 16px;
+            margin-bottom: 22px;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .brand-badge {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: #2563eb;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 15px;
+            color: #fff;
+        }
+
+        .brand-name {
+            font-size: 20px;
+            font-weight: 800;
+            color: #f8fafc;
+        }
+
+        .brand-tag {
+            font-size: 11px;
+            color: #38bdf8;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+        }
+
+        .telemetry {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .pill {
+            font-size: 12px;
+            font-weight: 600;
+            padding: 6px 12px;
+            border-radius: 999px;
+            background: #1e293b;
+            color: #cbd5e1;
+            border: 1px solid #334155;
+        }
+
+        .pill-live {
+            background: rgba(16, 185, 129, 0.14);
+            color: #34d399;
+            border-color: rgba(16, 185, 129, 0.35);
+        }
+
+        .studio-grid {
+            display: grid;
+            grid-template-columns: 1.05fr 0.95fr;
+            gap: 20px;
+            align-items: start;
+        }
+
+        @media (max-width: 880px) {
+            .studio-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .panel {
+            background: #0f172a;
+            border: 1px solid #1e293b;
+            border-radius: 20px;
+            padding: 24px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .panel-title {
+            font-size: 17px;
+            font-weight: 700;
+            margin-bottom: 4px;
+            color: #f8fafc;
+        }
+
+        .panel-sub {
+            font-size: 13px;
+            color: #94a3b8;
+            margin-bottom: 18px;
+        }
+
+        .dropzone {
+            border: 2px dashed #334155;
+            border-radius: 16px;
+            padding: 28px 18px;
+            text-align: center;
+            background: #080d19;
+            cursor: pointer;
+        }
+
+        .dropzone:hover, .dropzone.active {
+            border-color: #38bdf8;
+            background: #0c1528;
+        }
+
+        .dz-icon {
+            font-size: 32px;
+            margin-bottom: 8px;
+        }
+
+        .dz-main {
+            font-size: 15px;
+            font-weight: 700;
+            color: #f1f5f9;
+        }
+
+        .dz-sub {
+            font-size: 12px;
+            color: #94a3b8;
+            margin-top: 4px;
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .meta-bar {
+            display: none;
+            justify-content: space-between;
+            gap: 10px;
+            margin-top: 14px;
+            padding: 10px 14px;
+            border-radius: 12px;
+            background: #162036;
+            border: 1px solid #263554;
+            font-size: 12px;
+            color: #bae6fd;
+        }
+
+        .preview-stage {
+            display: none;
+            margin-top: 14px;
+            background: #05070d;
+            border: 1px solid #1e293b;
+            border-radius: 14px;
+            padding: 12px;
+            text-align: center;
+        }
+
+        .preview-stage img, .preview-stage video {
+            max-width: 100%;
+            max-height: 220px;
+            border-radius: 10px;
+            display: block;
+            margin: 0 auto;
+        }
+
+        .btn-row {
+            display: flex;
+            gap: 10px;
+            margin-top: 18px;
+        }
+
+        .btn-primary {
+            flex: 1;
+            padding: 13px 18px;
+            border: none;
+            border-radius: 12px;
+            background: #2563eb;
+            color: #ffffff;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .btn-primary:hover {
+            background: #1d4ed8;
+        }
+
+        .btn-secondary {
+            padding: 13px 16px;
+            border: 1px solid #334155;
+            border-radius: 12px;
+            background: #1e293b;
+            color: #e2e8f0;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .btn-secondary:hover {
+            background: #273549;
+        }
+
+        .scan-overlay {
+            display: none;
+            position: absolute;
+            inset: 0;
+            background: rgba(6, 9, 17, 0.9);
+            z-index: 30;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .beam {
+            width: 75%;
+            height: 3px;
+            background: #38bdf8;
+            box-shadow: 0 0 16px #38bdf8;
+            border-radius: 999px;
+            animation: pulseBeam 1.2s infinite alternate;
+            margin-bottom: 14px;
+        }
+
+        @keyframes pulseBeam {
+            from { width: 35%; opacity: 0.6; }
+            to { width: 85%; opacity: 1; }
+        }
+
+        .scan-label {
+            font-size: 15px;
+            font-weight: 700;
+            color: #38bdf8;
+            margin-bottom: 4px;
+        }
+
+        .scan-sub {
+            font-size: 12px;
+            color: #94a3b8;
+        }
+
+        .verdict-box {
+            border-radius: 16px;
+            padding: 18px;
+            background: #080d19;
+            border: 1px solid #1e293b;
+        }
+
+        .verdict-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .badge {
+            padding: 5px 12px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .badge-fake {
+            background: rgba(239, 68, 68, 0.16);
+            color: #fca5a5;
+            border: 1px solid rgba(239, 68, 68, 0.4);
+        }
+
+        .badge-real {
+            background: rgba(16, 185, 129, 0.16);
+            color: #6ee7b7;
+            border: 1px solid rgba(16, 185, 129, 0.4);
+        }
+
+        .verdict-heading {
+            font-size: 20px;
+            font-weight: 800;
+            margin-bottom: 6px;
+        }
+
+        .verdict-desc {
+            font-size: 13px;
+            color: #94a3b8;
+            line-height: 1.5;
+            margin-bottom: 14px;
+        }
+
+        .meter-head {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: #cbd5e1;
+            margin-bottom: 6px;
+            font-weight: 600;
+        }
+
+        .bar-bg {
+            width: 100%;
+            height: 10px;
+            background: #1e293b;
+            border-radius: 999px;
+            overflow: hidden;
+            margin-bottom: 16px;
+        }
+
+        .bar-fill {
+            height: 100%;
+            border-radius: 999px;
+        }
+
+        .fill-fake { background: #ef4444; }
+        .fill-real { background: #10b981; }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        .metric-tile {
+            background: #0f172a;
+            border: 1px solid #1e293b;
+            border-radius: 12px;
+            padding: 10px 12px;
+        }
+
+        .metric-k {
+            font-size: 11px;
+            color: #94a3b8;
+            text-transform: uppercase;
+        }
+
+        .metric-v {
+            font-size: 14px;
+            font-weight: 700;
+            color: #f8fafc;
+            margin-top: 2px;
+        }
+
+        .frames-box {
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px solid #1e293b;
+        }
+
+        .frames-title {
+            font-size: 12px;
+            font-weight: 700;
+            color: #cbd5e1;
+            margin-bottom: 8px;
+        }
+
+        .frame-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12px;
+            padding: 6px 10px;
+            border-radius: 8px;
+            background: #0f172a;
+            margin-bottom: 6px;
+        }
+
+        .result-media {
+            margin-top: 14px;
+            text-align: center;
+        }
+
+        .result-media img, .result-media video {
+            max-width: 100%;
+            max-height: 200px;
+            border-radius: 12px;
+            border: 1px solid #1e293b;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 36px 16px;
+            color: #94a3b8;
+            border: 1px dashed #1e293b;
+            border-radius: 16px;
+            background: #080d19;
+        }
+
+        .history-panel {
+            margin-top: 20px;
+            background: #0f172a;
+            border: 1px solid #1e293b;
+            border-radius: 20px;
+            padding: 20px 24px;
+        }
+
+        .history-head {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        .filter-group {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .chip {
+            padding: 6px 12px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+            border: 1px solid #334155;
+            background: #080d19;
+            color: #cbd5e1;
+            cursor: pointer;
+        }
+
+        .chip.active {
+            background: #2563eb;
+            border-color: #2563eb;
+            color: #fff;
+        }
+
+        .history-list {
+            display: grid;
+            gap: 10px;
+        }
+
+        .history-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 14px;
+            border-radius: 12px;
+            background: #080d19;
+            border: 1px solid #1e293b;
+            font-size: 13px;
+        }
+
+        .error-banner {
+            margin-top: 14px;
+            padding: 12px 14px;
+            border-radius: 12px;
+            background: rgba(239, 68, 68, 0.14);
+            border: 1px solid rgba(239, 68, 68, 0.35);
+            color: #fca5a5;
+            font-size: 13px;
+        }
+    </style>
+</head>
+<body>
+    <div class="app-shell">
+        <header class="topbar">
+            <div class="brand">
+                <div class="brand-badge">TF</div>
+                <div>
+                    <div class="brand-name">Trufy AI</div>
+                    <div class="brand-tag">Media Authenticity & Deepfake Forensics</div>
+                </div>
+            </div>
+            <div class="telemetry">
+                <span class="pill pill-live">● Trufy Engine Ready</span>
+                <span class="pill" id="sessionCount">Session Scans: 0</span>
+            </div>
+        </header>
+
+        <div class="studio-grid">
+            <section class="panel" id="uploadPanel">
+                <div class="scan-overlay" id="scanOverlay">
+                    <div class="beam"></div>
+                    <div class="scan-label">Trufy AI Scanning Media...</div>
+                    <div class="scan-sub">Analyzing visual artifacts & sampled frames</div>
+                </div>
+
+                <div class="panel-title">1. Upload Media for Inspection</div>
+                <div class="panel-sub">Select or drag-and-drop an image or video file to verify authenticity.</div>
+
+                <form method="POST" enctype="multipart/form-data" id="scanForm">
+                    <div class="dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()">
+                        <div class="dz-icon">🛡️</div>
+                        <div class="dz-main">Drop image or video here, or click to browse</div>
+                        <div class="dz-sub">Supports JPG, JPEG, PNG, WEBP, MP4, AVI, MOV, MKV</div>
+                        <input type="file" id="fileInput" name="media_file" accept="image/*,video/*" required>
+                    </div>
+
+                    <div class="meta-bar" id="metaBar">
+                        <span id="metaName">File: -</span>
+                        <span id="metaSize">Size: -</span>
+                    </div>
+
+                    <div class="preview-stage" id="previewStage">
+                        <img id="liveImg" alt="Preview">
+                        <video id="liveVid" controls></video>
+                    </div>
+
+                    <div class="btn-row">
+                        <button type="submit" class="btn-primary" id="submitBtn">Run Trufy Scan</button>
+                        <button type="button" class="btn-secondary" id="resetBtn">Reset</button>
+                    </div>
+                </form>
+
+                {% if error %}
+                    <div class="error-banner">⚠️ {{ error }}</div>
+                {% endif %}
+            </section>
+
+            <section class="panel">
+                <div class="panel-title">2. Trufy Forensic Report</div>
+                <div class="panel-sub">Verdict, confidence score, frame analysis, and exportable report.</div>
+
+                {% if prediction %}
+                    {% set is_fake = 'AI-Generated' in prediction or 'Deepfake' in prediction %}
+                    <div class="verdict-box" id="currentResult"
+                         data-pred="{{ prediction }}"
+                         data-conf="{{ confidence }}"
+                         data-type="{{ file_type or 'media' }}">
+                        <div class="verdict-top">
+                            <span class="badge {% if is_fake %}badge-fake{% else %}badge-real{% endif %}">
+                                {% if is_fake %}AI / Deepfake Signal{% else %}Authentic Signal{% endif %}
+                            </span>
+                            <button type="button" class="chip" id="downloadJsonBtn">Download JSON</button>
+                        </div>
+
+                        <div class="verdict-heading" style="color: {% if is_fake %}#f87171{% else %}#34d399{% endif %};">
+                            {{ prediction }}
+                        </div>
+
+                        <div class="verdict-desc">
+                            {% if is_fake %}
+                                Synthetic generation or manipulation indicators detected in scanned visual content.
+                            {% else %}
+                                Visual features match authentic media patterns without strong synthetic indicators.
+                            {% endif %}
+                        </div>
+
+                        <div class="meter-head">
+                            <span>Confidence Score</span>
+                            <span>{{ confidence }}%</span>
+                        </div>
+                        <div class="bar-bg">
+                            <div class="bar-fill {% if is_fake %}fill-fake{% else %}fill-real{% endif %}" style="width: {{ confidence }}%;"></div>
+                        </div>
+
+                        <div class="metrics-grid">
+                            <div class="metric-tile">
+                                <div class="metric-k">Risk Level</div>
+                                <div class="metric-v" style="color: {% if is_fake %}#f87171{% else %}#34d399{% endif %};">
+                                    {% if is_fake %}HIGH RISK{% else %}LOW RISK{% endif %}
+                                </div>
+                            </div>
+                            <div class="metric-tile">
+                                <div class="metric-k">Media Type</div>
+                                <div class="metric-v">{{ file_type | capitalize }}</div>
+                            </div>
+                        </div>
+
+                        {% if frame_breakdown %}
+                            <div class="frames-box">
+                                <div class="frames-title">Sampled Video Frame Breakdown</div>
+                                {% for item in frame_breakdown %}
+                                    <div class="frame-row">
+                                        <span>Frame #{{ item.frame }} ({{ item.time_sec }}s)</span>
+                                        <strong>{{ item.verdict }} • {{ item.confidence }}%</strong>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+
+                        <div class="result-media">
+                            {% if file_type == 'image' %}
+                                <img src="{{ file_url }}" alt="Analyzed Image">
+                            {% elif file_type == 'video' %}
+                                <video controls src="{{ file_url }}"></video>
+                            {% endif %}
+                        </div>
+                    </div>
+                {% else %}
+                    <div class="empty-state">
+                        <div style="font-size: 28px; margin-bottom: 8px;">🔎</div>
+                        <div style="font-weight: 700; color: #e2e8f0; margin-bottom: 4px;">No Trufy Scan Yet</div>
+                        <div style="font-size: 13px;">Upload an image or video on the left to inspect results and export a JSON report.</div>
+                    </div>
+                {% endif %}
+            </section>
+        </div>
+
+        <section class="history-panel">
+            <div class="history-head">
+                <div>
+                    <div class="panel-title">3. Trufy Session History</div>
+                    <div class="panel-sub" style="margin-bottom: 0;">Review and filter scans run in this browser.</div>
+                </div>
+                <div class="filter-group">
+                    <button type="button" class="chip active" data-filter="ALL">All</button>
+                    <button type="button" class="chip" data-filter="REAL">Real</button>
+                    <button type="button" class="chip" data-filter="FAKE">AI / Deepfake</button>
+                    <button type="button" class="chip" id="clearHistoryBtn">Clear</button>
+                </div>
+            </div>
+            <div class="history-list" id="historyList"></div>
+        </section>
+    </div>
+
+    <script id="frameDataJson" type="application/json">{{ frame_breakdown | default([]) | tojson }}</script>
+    <script>
+        const fileInput = document.getElementById('fileInput');
+        const dropzone = document.getElementById('dropzone');
+        const metaBar = document.getElementById('metaBar');
+        const metaName = document.getElementById('metaName');
+        const metaSize = document.getElementById('metaSize');
+        const previewStage = document.getElementById('previewStage');
+        const liveImg = document.getElementById('liveImg');
+        const liveVid = document.getElementById('liveVid');
+        const scanForm = document.getElementById('scanForm');
+        const scanOverlay = document.getElementById('scanOverlay');
+        const resetBtn = document.getElementById('resetBtn');
+        const historyList = document.getElementById('historyList');
+        const sessionCount = document.getElementById('sessionCount');
+        const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+        const chips = document.querySelectorAll('.chip[data-filter]');
+
+        const STORAGE_KEY = 'trufy_ai_scan_history_v1';
+        let activeFilter = 'ALL';
+
+        function formatBytes(bytes) {
+            if (!bytes) return '0 KB';
+            const kb = bytes / 1024;
+            if (kb < 1024) return kb.toFixed(1) + ' KB';
+            return (kb / 1024).toFixed(2) + ' MB';
+        }
+
+        function showPreview(file) {
+            if (!file) return;
+            metaBar.style.display = 'flex';
+            metaName.textContent = 'File: ' + file.name;
+            metaSize.textContent = 'Size: ' + formatBytes(file.size);
+
+            const objectUrl = URL.createObjectURL(file);
+            previewStage.style.display = 'block';
+
+            if (file.type.startsWith('image/')) {
+                liveImg.src = objectUrl;
+                liveImg.style.display = 'block';
+                liveVid.style.display = 'none';
+            } else if (file.type.startsWith('video/')) {
+                liveVid.src = objectUrl;
+                liveVid.style.display = 'block';
+                liveImg.style.display = 'none';
+            }
+        }
+
+        function resetForm() {
+            scanForm.reset();
+            metaBar.style.display = 'none';
+            previewStage.style.display = 'none';
+            liveImg.removeAttribute('src');
+            liveVid.removeAttribute('src');
+        }
+
+        fileInput.addEventListener('change', (e) => showPreview(e.target.files[0]));
+        resetBtn.addEventListener('click', resetForm);
+
+        dropzone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropzone.classList.add('active');
+        });
+
+        dropzone.addEventListener('dragleave', () => dropzone.classList.remove('active'));
+
+        dropzone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropzone.classList.remove('active');
+            if (e.dataTransfer.files.length > 0) {
+                fileInput.files = e.dataTransfer.files;
+                showPreview(e.dataTransfer.files[0]);
+            }
+        });
+
+        scanForm.addEventListener('submit', () => {
+            if (fileInput.files.length > 0) {
+                scanOverlay.style.display = 'flex';
+            }
+        });
+
+        function loadHistory() {
+            try {
+                return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+            } catch {
+                return [];
+            }
+        }
+
+        function saveHistory(items) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+        }
+
+        function renderHistory() {
+            const items = loadHistory();
+            sessionCount.textContent = 'Session Scans: ' + items.length;
+
+            const filtered = items.filter((item) => {
+                if (activeFilter === 'FAKE') return item.isFake;
+                if (activeFilter === 'REAL') return !item.isFake;
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                historyList.innerHTML = '<div style="color:#94a3b8; font-size:13px; padding:8px 0;">No Trufy scans matching this filter yet.</div>';
+                return;
+            }
+
+            historyList.innerHTML = filtered.map((item) => `
+                <div class="history-item">
+                    <div>
+                        <strong style="color:#f8fafc;">${item.prediction}</strong>
+                        <div style="font-size:12px; color:#94a3b8;">Type: ${item.mediaType.toUpperCase()} • ${item.time}</div>
+                    </div>
+                    <span class="badge ${item.isFake ? 'badge-fake' : 'badge-real'}">${item.confidence}%</span>
+                </div>
+            `).join('');
+        }
+
+        const resultEl = document.getElementById('currentResult');
+        if (resultEl) {
+            const pred = resultEl.getAttribute('data-pred');
+            const conf = resultEl.getAttribute('data-conf');
+            const mType = resultEl.getAttribute('data-type');
+            const isFake = pred.includes('AI-Generated') || pred.includes('Deepfake');
+            const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+            let frames = [];
+            try {
+                frames = JSON.parse(document.getElementById('frameDataJson').textContent || '[]');
+            } catch {
+                frames = [];
+            }
+
+            const currentItems = loadHistory();
+            const scanId = `${pred}|${conf}|${mType}|${nowTime}`;
+            if (currentItems.length === 0 || currentItems[0].scanId !== scanId) {
+                currentItems.unshift({
+                    scanId: scanId,
+                    prediction: pred,
+                    confidence: conf,
+                    mediaType: mType,
+                    isFake: isFake,
+                    time: nowTime
+                });
+                saveHistory(currentItems.slice(0, 20));
+            }
+
+            const downloadBtn = document.getElementById('downloadJsonBtn');
+            if (downloadBtn) {
+                downloadBtn.addEventListener('click', () => {
+                    const reportPayload = {
+                        platform: 'Trufy AI',
+                        generated_at: new Date().toISOString(),
+                        media_type: mType,
+                        prediction: pred,
+                        confidence_percent: Number(conf),
+                        risk_level: isFake ? 'HIGH RISK' : 'LOW RISK',
+                        frame_breakdown: frames
+                    };
+                    const blob = new Blob([JSON.stringify(reportPayload, null, 2)], { type: 'application/json' });
+                    const link = document.createElement('a');
+                    link.href = URL.createObjectURL(blob);
+                    link.download = `trufy-ai-report-${Date.now()}.json`;
+                    link.click();
+                });
+            }
+        }
+
+        chips.forEach((chip) => {
+            chip.addEventListener('click', () => {
+                chips.forEach((c) => c.classList.remove('active'));
+                chip.classList.add('active');
+                activeFilter = chip.getAttribute('data-filter');
+                renderHistory();
+            });
+        });
+
+        clearHistoryBtn.addEventListener('click', () => {
+            localStorage.removeItem(STORAGE_KEY);
+            renderHistory();
+        });
+
+        renderHistory();
+    </script>
+</body>
+</html>
