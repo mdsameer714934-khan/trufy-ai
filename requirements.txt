@@ -1,6 +1,7 @@
 ﻿flask
+gunicorn
+waitress
 transformers
 torch
-torchvision
 pillow
 opencv-python-headless

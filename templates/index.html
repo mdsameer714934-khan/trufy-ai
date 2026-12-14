@@ -88,7 +88,7 @@
         }
 
         .pill-live {
-            background: rgba(16, 185, 129, 0.14);
+            background: rgba(98, 202, 67, 0.14);
             color: #34d399;
             border-color: rgba(16, 185, 129, 0.35);
         }
@@ -135,6 +135,7 @@
             text-align: center;
             background: #080d19;
             cursor: pointer;
+            transition: border-color 0.2s, background 0.2s;
         }
 
         .dropzone:hover, .dropzone.active {
@@ -313,6 +314,16 @@
             margin-bottom: 6px;
         }
 
+        .verdict-heading.verdict-fake,
+        .metric-v.risk-fake {
+            color: #f87171;
+        }
+
+        .verdict-heading.verdict-real,
+        .metric-v.risk-real {
+            color: #34d399;
+        }
+
         .verdict-desc {
             font-size: 13px;
             color: #94a3b8;
@@ -340,7 +351,9 @@
 
         .bar-fill {
             height: 100%;
+            width: 0%;
             border-radius: 999px;
+            transition: width 0.5s ease;
         }
 
         .fill-fake { background: #ef4444; }
@@ -493,7 +506,7 @@
                 <div class="brand-badge">TF</div>
                 <div>
                     <div class="brand-name">Trufy AI</div>
-                    <div class="brand-tag">Media Authenticity & Deepfake Forensics</div>
+                    <div class="brand-tag">Media Authenticity &amp; Deepfake Forensics</div>
                 </div>
             </div>
             <div class="telemetry">
@@ -507,14 +520,14 @@
                 <div class="scan-overlay" id="scanOverlay">
                     <div class="beam"></div>
                     <div class="scan-label">Trufy AI Scanning Media...</div>
-                    <div class="scan-sub">Analyzing visual artifacts & sampled frames</div>
+                    <div class="scan-sub">Analyzing visual artifacts &amp; sampled frames</div>
                 </div>
 
                 <div class="panel-title">1. Upload Media for Inspection</div>
                 <div class="panel-sub">Select or drag-and-drop an image or video file to verify authenticity.</div>
 
                 <form method="POST" enctype="multipart/form-data" id="scanForm">
-                    <div class="dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()">
+                    <div class="dropzone" id="dropzone">
                         <div class="dz-icon">🛡️</div>
                         <div class="dz-main">Drop image or video here, or click to browse</div>
                         <div class="dz-sub">Supports JPG, JPEG, PNG, WEBP, MP4, AVI, MOV, MKV</div>
@@ -551,7 +564,8 @@
                     <div class="verdict-box" id="currentResult"
                          data-pred="{{ prediction }}"
                          data-conf="{{ confidence }}"
-                         data-type="{{ file_type or 'media' }}">
+                         data-type="{{ file_type or 'media' }}"
+                         data-url="{{ file_url or '' }}">
                         <div class="verdict-top">
                             <span class="badge {% if is_fake %}badge-fake{% else %}badge-real{% endif %}">
                                 {% if is_fake %}AI / Deepfake Signal{% else %}Authentic Signal{% endif %}
@@ -559,7 +573,7 @@
                             <button type="button" class="chip" id="downloadJsonBtn">Download JSON</button>
                         </div>
 
-                        <div class="verdict-heading" style="color: {% if is_fake %}#f87171{% else %}#34d399{% endif %};">
+                        <div class="verdict-heading {% if is_fake %}verdict-fake{% else %}verdict-real{% endif %}">
                             {{ prediction }}
                         </div>
 
@@ -576,19 +590,19 @@
                             <span>{{ confidence }}%</span>
                         </div>
                         <div class="bar-bg">
-                            <div class="bar-fill {% if is_fake %}fill-fake{% else %}fill-real{% endif %}" style="width: {{ confidence }}%;"></div>
+                            <div class="bar-fill {% if is_fake %}fill-fake{% else %}fill-real{% endif %}" id="confidenceBar" data-width="{{ confidence }}"></div>
                         </div>
 
                         <div class="metrics-grid">
                             <div class="metric-tile">
                                 <div class="metric-k">Risk Level</div>
-                                <div class="metric-v" style="color: {% if is_fake %}#f87171{% else %}#34d399{% endif %};">
+                                <div class="metric-v {% if is_fake %}risk-fake{% else %}risk-real{% endif %}">
                                     {% if is_fake %}HIGH RISK{% else %}LOW RISK{% endif %}
                                 </div>
                             </div>
                             <div class="metric-tile">
                                 <div class="metric-k">Media Type</div>
-                                <div class="metric-v">{{ file_type | capitalize }}</div>
+                                <div class="metric-v">{{ (file_type or 'media') | capitalize }}</div>
                             </div>
                         </div>
 
@@ -641,6 +655,26 @@
 
     <script id="frameDataJson" type="application/json">{{ frame_breakdown | default([]) | tojson }}</script>
     <script>
+        const visibleTemplateText = document.body.cloneNode(true);
+        visibleTemplateText.querySelectorAll('script, style').forEach((element) => element.remove());
+        const visibleTemplateSource = visibleTemplateText.textContent || '';
+        const jinjaBlockStart = String.fromCharCode(123, 37);
+        const jinjaExpressionStart = String.fromCharCode(123, 123);
+        if (visibleTemplateSource.includes(jinjaBlockStart) || visibleTemplateSource.includes(jinjaExpressionStart)) {
+            const reportPanels = document.querySelectorAll('.studio-grid > .panel');
+            if (reportPanels.length > 1) {
+                reportPanels[1].innerHTML = `
+                    <div class="panel-title">2. Trufy Forensic Report</div>
+                    <div class="panel-sub">The Flask server is required to render this page.</div>
+                    <div class="empty-state">
+                        <div style="font-size:28px;margin-bottom:8px;">🚀</div>
+                        <div style="font-weight:700;color:#e2e8f0;margin-bottom:4px;">Start the Trufy AI server</div>
+                        <div style="font-size:13px;">Run start_server.py, then open http://localhost:5000</div>
+                    </div>
+                `;
+            }
+        }
+
         const fileInput = document.getElementById('fileInput');
         const dropzone = document.getElementById('dropzone');
         const metaBar = document.getElementById('metaBar');
@@ -659,6 +693,7 @@
 
         const STORAGE_KEY = 'trufy_ai_scan_history_v1';
         let activeFilter = 'ALL';
+        let currentObjectUrl = null;
 
         function formatBytes(bytes) {
             if (!bytes) return '0 KB';
@@ -669,25 +704,33 @@
 
         function showPreview(file) {
             if (!file) return;
+            if (currentObjectUrl) {
+                URL.revokeObjectURL(currentObjectUrl);
+            }
+
             metaBar.style.display = 'flex';
             metaName.textContent = 'File: ' + file.name;
             metaSize.textContent = 'Size: ' + formatBytes(file.size);
 
-            const objectUrl = URL.createObjectURL(file);
+            currentObjectUrl = URL.createObjectURL(file);
             previewStage.style.display = 'block';
 
             if (file.type.startsWith('image/')) {
-                liveImg.src = objectUrl;
+                liveImg.src = currentObjectUrl;
                 liveImg.style.display = 'block';
                 liveVid.style.display = 'none';
             } else if (file.type.startsWith('video/')) {
-                liveVid.src = objectUrl;
+                liveVid.src = currentObjectUrl;
                 liveVid.style.display = 'block';
                 liveImg.style.display = 'none';
             }
         }
 
         function resetForm() {
+            if (currentObjectUrl) {
+                URL.revokeObjectURL(currentObjectUrl);
+                currentObjectUrl = null;
+            }
             scanForm.reset();
             metaBar.style.display = 'none';
             previewStage.style.display = 'none';
@@ -695,6 +738,7 @@
             liveVid.removeAttribute('src');
         }
 
+        dropzone.addEventListener('click', () => fileInput.click());
         fileInput.addEventListener('change', (e) => showPreview(e.target.files[0]));
         resetBtn.addEventListener('click', resetForm);
 
@@ -758,11 +802,20 @@
             `).join('');
         }
 
+        const confidenceBar = document.getElementById('confidenceBar');
+        if (confidenceBar) {
+            const targetWidth = Number(confidenceBar.getAttribute('data-width')) || 0;
+            requestAnimationFrame(() => {
+                confidenceBar.style.width = Math.min(100, Math.max(0, targetWidth)) + '%';
+            });
+        }
+
         const resultEl = document.getElementById('currentResult');
         if (resultEl) {
             const pred = resultEl.getAttribute('data-pred');
             const conf = resultEl.getAttribute('data-conf');
             const mType = resultEl.getAttribute('data-type');
+            const fileUrl = resultEl.getAttribute('data-url');
             const isFake = pred.includes('AI-Generated') || pred.includes('Deepfake');
             const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
@@ -774,7 +827,7 @@
             }
 
             const currentItems = loadHistory();
-            const scanId = `${pred}|${conf}|${mType}|${nowTime}`;
+            const scanId = fileUrl ? `${fileUrl}|${pred}|${conf}` : `${pred}|${conf}|${mType}`;
             if (currentItems.length === 0 || currentItems[0].scanId !== scanId) {
                 currentItems.unshift({
                     scanId: scanId,
@@ -800,10 +853,12 @@
                         frame_breakdown: frames
                     };
                     const blob = new Blob([JSON.stringify(reportPayload, null, 2)], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
                     const link = document.createElement('a');
-                    link.href = URL.createObjectURL(blob);
+                    link.href = url;
                     link.download = `trufy-ai-report-${Date.now()}.json`;
                     link.click();
+                    URL.revokeObjectURL(url);
                 });
             }
         }

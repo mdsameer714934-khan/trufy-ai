@@ -1,0 +1,7 @@
+.git
+.gitignore
+.vscode
+venv
+__pycache__
+*.py[cod]
+static/uploads/*
