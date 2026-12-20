@@ -5,3 +5,4 @@ transformers
 torch==2.16.0+cpu
 opencv-python-headless
 gunicorn
+streamlit>=1.40,<2.0
