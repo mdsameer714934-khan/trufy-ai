@@ -169,6 +169,11 @@ def analyze_media(uploaded_file) -> dict:
     }
 
 
+def reset_scan() -> None:
+    for key in ("scan_upload", "latest_report", "latest_filename", "latest_file_size"):
+        st.session_state.pop(key, None)
+
+
 st.markdown(
     """
     <div class="hero">
@@ -195,7 +200,20 @@ with upload_col:
             type=ALLOWED_TYPES,
             accept_multiple_files=False,
             help="Your media is analyzed for this session and is not added to a public gallery.",
+            key="scan_upload",
         )
+        current_upload = (
+            (uploaded_file.name, uploaded_file.size) if uploaded_file is not None else None
+        )
+        scanned_upload = (
+            (st.session_state.get("latest_filename"), st.session_state.get("latest_file_size"))
+            if st.session_state.get("latest_filename") is not None
+            else None
+        )
+        if current_upload != scanned_upload:
+            st.session_state.pop("latest_report", None)
+            st.session_state.pop("latest_filename", None)
+            st.session_state.pop("latest_file_size", None)
         if uploaded_file is not None:
             st.caption(
                 f"{uploaded_file.name} · {uploaded_file.size / (1024 * 1024):.2f} MB"
@@ -205,12 +223,14 @@ with upload_col:
                 st.image(uploaded_file.getvalue(), width="stretch")
             elif suffix in backend.VIDEO_EXTENSIONS:
                 st.video(uploaded_file.getvalue())
-        run_scan = st.button(
+        scan_col, reset_col = st.columns(2)
+        run_scan = scan_col.button(
             "Run Trufy Scan",
             type="primary",
             width="stretch",
             disabled=uploaded_file is None,
         )
+        reset_col.button("Reset", width="stretch", on_click=reset_scan)
 
 with report_col:
     with st.container(border=True):
@@ -220,6 +240,8 @@ with report_col:
                 with st.spinner("Analyzing media with the Trufy engine..."):
                     report = analyze_media(uploaded_file)
                 st.session_state["latest_report"] = report
+                st.session_state["latest_filename"] = uploaded_file.name
+                st.session_state["latest_file_size"] = uploaded_file.size
                 history = st.session_state.setdefault("scan_history", [])
                 history.insert(
                     0,
