@@ -47,7 +47,13 @@ try:
     from transformers import pipeline
 
     torch.set_num_threads(1)
-    torch.set_num_interop_threads(1)
+    try:
+        torch.set_num_interop_threads(1)
+    except RuntimeError:
+        app.logger.warning(
+            "Unable to change Torch inter-op threads after startup; using the current setting.",
+            exc_info=True,
+        )
     classifier = pipeline(
         "image-classification", model="umm-maybe/AI-image-detector"
     )
