@@ -1,883 +1,757 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Trufy AI • Deepfake Forensics Studio</title>
-    <style>
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-        }
-
-        body {
-            background: #060911;
-            color: #f1f5f9;
-            min-height: 100vh;
-            padding: 20px;
-        }
-
-        .app-shell {
-            max-width: 1060px;
-            margin: 0 auto;
-        }
-
-        .topbar {
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: space-between;
-            align-items: center;
-            gap: 12px;
-            padding: 14px 22px;
-            background: #0f172a;
-            border: 1px solid #1e293b;
-            border-radius: 16px;
-            margin-bottom: 22px;
-        }
-
-        .brand {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .brand-badge {
-            width: 36px;
-            height: 36px;
-            border-radius: 10px;
-            background: #2563eb;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-weight: 800;
-            font-size: 15px;
-            color: #fff;
-        }
-
-        .brand-name {
-            font-size: 20px;
-            font-weight: 800;
-            color: #f8fafc;
-        }
-
-        .brand-tag {
-            font-size: 11px;
-            color: #38bdf8;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.8px;
-        }
-
-        .telemetry {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-
-        .pill {
-            font-size: 12px;
-            font-weight: 600;
-            padding: 6px 12px;
-            border-radius: 999px;
-            background: #1e293b;
-            color: #cbd5e1;
-            border: 1px solid #334155;
-        }
-
-        .pill-live {
-            background: rgba(98, 202, 67, 0.14);
-            color: #34d399;
-            border-color: rgba(16, 185, 129, 0.35);
-        }
-
-        .studio-grid {
-            display: grid;
-            grid-template-columns: 1.05fr 0.95fr;
-            gap: 20px;
-            align-items: start;
-        }
-
-        @media (max-width: 880px) {
-            .studio-grid {
-                grid-template-columns: 1fr;
-            }
-        }
-
-        .panel {
-            background: #0f172a;
-            border: 1px solid #1e293b;
-            border-radius: 20px;
-            padding: 24px;
-            position: relative;
-            overflow: hidden;
-        }
-
-        .panel-title {
-            font-size: 17px;
-            font-weight: 700;
-            margin-bottom: 4px;
-            color: #f8fafc;
-        }
-
-        .panel-sub {
-            font-size: 13px;
-            color: #94a3b8;
-            margin-bottom: 18px;
-        }
-
-        .dropzone {
-            border: 2px dashed #334155;
-            border-radius: 16px;
-            padding: 28px 18px;
-            text-align: center;
-            background: #080d19;
-            cursor: pointer;
-            transition: border-color 0.2s, background 0.2s;
-        }
-
-        .dropzone:hover, .dropzone.active {
-            border-color: #38bdf8;
-            background: #0c1528;
-        }
-
-        .dz-icon {
-            font-size: 32px;
-            margin-bottom: 8px;
-        }
-
-        .dz-main {
-            font-size: 15px;
-            font-weight: 700;
-            color: #f1f5f9;
-        }
-
-        .dz-sub {
-            font-size: 12px;
-            color: #94a3b8;
-            margin-top: 4px;
-        }
-
-        #fileInput {
-            display: none;
-        }
-
-        .meta-bar {
-            display: none;
-            justify-content: space-between;
-            gap: 10px;
-            margin-top: 14px;
-            padding: 10px 14px;
-            border-radius: 12px;
-            background: #162036;
-            border: 1px solid #263554;
-            font-size: 12px;
-            color: #bae6fd;
-        }
-
-        .preview-stage {
-            display: none;
-            margin-top: 14px;
-            background: #05070d;
-            border: 1px solid #1e293b;
-            border-radius: 14px;
-            padding: 12px;
-            text-align: center;
-        }
-
-        .preview-stage img, .preview-stage video {
-            max-width: 100%;
-            max-height: 220px;
-            border-radius: 10px;
-            display: block;
-            margin: 0 auto;
-        }
-
-        .btn-row {
-            display: flex;
-            gap: 10px;
-            margin-top: 18px;
-        }
-
-        .btn-primary {
-            flex: 1;
-            padding: 13px 18px;
-            border: none;
-            border-radius: 12px;
-            background: #2563eb;
-            color: #ffffff;
-            font-size: 14px;
-            font-weight: 700;
-            cursor: pointer;
-        }
-
-        .btn-primary:hover {
-            background: #1d4ed8;
-        }
-
-        .btn-secondary {
-            padding: 13px 16px;
-            border: 1px solid #334155;
-            border-radius: 12px;
-            background: #1e293b;
-            color: #e2e8f0;
-            font-size: 13px;
-            font-weight: 600;
-            cursor: pointer;
-        }
-
-        .btn-secondary:hover {
-            background: #273549;
-        }
-
-        .scan-overlay {
-            display: none;
-            position: absolute;
-            inset: 0;
-            background: rgba(6, 9, 17, 0.9);
-            z-index: 30;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            padding: 20px;
-            text-align: center;
-        }
-
-        .beam {
-            width: 75%;
-            height: 3px;
-            background: #38bdf8;
-            box-shadow: 0 0 16px #38bdf8;
-            border-radius: 999px;
-            animation: pulseBeam 1.2s infinite alternate;
-            margin-bottom: 14px;
-        }
-
-        @keyframes pulseBeam {
-            from { width: 35%; opacity: 0.6; }
-            to { width: 85%; opacity: 1; }
-        }
-
-        .scan-label {
-            font-size: 15px;
-            font-weight: 700;
-            color: #38bdf8;
-            margin-bottom: 4px;
-        }
-
-        .scan-sub {
-            font-size: 12px;
-            color: #94a3b8;
-        }
-
-        .verdict-box {
-            border-radius: 16px;
-            padding: 18px;
-            background: #080d19;
-            border: 1px solid #1e293b;
-        }
-
-        .verdict-top {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 8px;
-            margin-bottom: 10px;
-        }
-
-        .badge {
-            padding: 5px 12px;
-            border-radius: 999px;
-            font-size: 11px;
-            font-weight: 800;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-
-        .badge-fake {
-            background: rgba(239, 68, 68, 0.16);
-            color: #fca5a5;
-            border: 1px solid rgba(239, 68, 68, 0.4);
-        }
-
-        .badge-real {
-            background: rgba(16, 185, 129, 0.16);
-            color: #6ee7b7;
-            border: 1px solid rgba(16, 185, 129, 0.4);
-        }
-
-        .verdict-heading {
-            font-size: 20px;
-            font-weight: 800;
-            margin-bottom: 6px;
-        }
-
-        .verdict-heading.verdict-fake,
-        .metric-v.risk-fake {
-            color: #f87171;
-        }
-
-        .verdict-heading.verdict-real,
-        .metric-v.risk-real {
-            color: #34d399;
-        }
-
-        .verdict-desc {
-            font-size: 13px;
-            color: #94a3b8;
-            line-height: 1.5;
-            margin-bottom: 14px;
-        }
-
-        .meter-head {
-            display: flex;
-            justify-content: space-between;
-            font-size: 12px;
-            color: #cbd5e1;
-            margin-bottom: 6px;
-            font-weight: 600;
-        }
-
-        .bar-bg {
-            width: 100%;
-            height: 10px;
-            background: #1e293b;
-            border-radius: 999px;
-            overflow: hidden;
-            margin-bottom: 16px;
-        }
-
-        .bar-fill {
-            height: 100%;
-            width: 0%;
-            border-radius: 999px;
-            transition: width 0.5s ease;
-        }
-
-        .fill-fake { background: #ef4444; }
-        .fill-real { background: #10b981; }
-
-        .metrics-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 10px;
-            margin-bottom: 14px;
-        }
-
-        .metric-tile {
-            background: #0f172a;
-            border: 1px solid #1e293b;
-            border-radius: 12px;
-            padding: 10px 12px;
-        }
-
-        .metric-k {
-            font-size: 11px;
-            color: #94a3b8;
-            text-transform: uppercase;
-        }
-
-        .metric-v {
-            font-size: 14px;
-            font-weight: 700;
-            color: #f8fafc;
-            margin-top: 2px;
-        }
-
-        .frames-box {
-            margin-top: 14px;
-            padding-top: 12px;
-            border-top: 1px solid #1e293b;
-        }
-
-        .frames-title {
-            font-size: 12px;
-            font-weight: 700;
-            color: #cbd5e1;
-            margin-bottom: 8px;
-        }
-
-        .frame-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            font-size: 12px;
-            padding: 6px 10px;
-            border-radius: 8px;
-            background: #0f172a;
-            margin-bottom: 6px;
-        }
-
-        .result-media {
-            margin-top: 14px;
-            text-align: center;
-        }
-
-        .result-media img, .result-media video {
-            max-width: 100%;
-            max-height: 200px;
-            border-radius: 12px;
-            border: 1px solid #1e293b;
-        }
-
-        .empty-state {
-            text-align: center;
-            padding: 36px 16px;
-            color: #94a3b8;
-            border: 1px dashed #1e293b;
-            border-radius: 16px;
-            background: #080d19;
-        }
-
-        .history-panel {
-            margin-top: 20px;
-            background: #0f172a;
-            border: 1px solid #1e293b;
-            border-radius: 20px;
-            padding: 20px 24px;
-        }
-
-        .history-head {
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: space-between;
-            align-items: center;
-            gap: 10px;
-            margin-bottom: 14px;
-        }
-
-        .filter-group {
-            display: flex;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
-
-        .chip {
-            padding: 6px 12px;
-            border-radius: 999px;
-            font-size: 12px;
-            font-weight: 600;
-            border: 1px solid #334155;
-            background: #080d19;
-            color: #cbd5e1;
-            cursor: pointer;
-        }
-
-        .chip.active {
-            background: #2563eb;
-            border-color: #2563eb;
-            color: #fff;
-        }
-
-        .history-list {
-            display: grid;
-            gap: 10px;
-        }
-
-        .history-item {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 12px;
-            padding: 12px 14px;
-            border-radius: 12px;
-            background: #080d19;
-            border: 1px solid #1e293b;
-            font-size: 13px;
-        }
-
-        .error-banner {
-            margin-top: 14px;
-            padding: 12px 14px;
-            border-radius: 12px;
-            background: rgba(239, 68, 68, 0.14);
-            border: 1px solid rgba(239, 68, 68, 0.35);
-            color: #fca5a5;
-            font-size: 13px;
-        }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8fafc">
+  <meta name="description" content="Trufy AI helps you examine images and videos with AI-powered media forensics.">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="{{ site_url }}/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Trufy AI">
+  <meta property="og:title" content="Trufy AI — Media Forensics Studio">
+  <meta property="og:description" content="Examine images and video with AI-powered media forensics and clear authenticity reports.">
+  <meta property="og:url" content="{{ site_url }}/">
+  <meta name="twitter:card" content="summary">
+  <script type="application/ld+json">
+    {"@context":"https://schema.org","@type":"WebApplication","name":"Trufy AI","url":{{ (site_url ~ "/") | tojson }},"description":"AI-powered media forensics studio for examining image and video authenticity.","applicationCategory":"MultimediaApplication","operatingSystem":"Web"}
+  </script>
+  <title>Trufy AI — Media Forensics Studio</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --page: #f8fafc;
+      --ink: #0f172a;
+      --body: #475569;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --card: rgba(255, 255, 255, .88);
+      --blue: #2563eb;
+      --indigo: #4f46e5;
+      --green: #059669;
+      --rose: #e11d48;
+      --cyan: #0891b2;
+      --shadow: 0 22px 60px rgba(15, 23, 42, .07), 0 2px 8px rgba(15, 23, 42, .035);
+      --radius: 24px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background:
+        radial-gradient(ellipse at 2% 2%, rgba(186, 230, 253, .48), transparent 34rem),
+        radial-gradient(ellipse at 96% 12%, rgba(221, 214, 254, .42), transparent 30rem),
+        radial-gradient(ellipse at 50% 100%, rgba(167, 243, 208, .23), transparent 38rem),
+        var(--page);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    .shell { width: min(1180px, calc(100% - 40px)); margin: 0 auto; }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 26px 0 30px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      border-radius: 15px;
+      color: white;
+      background: linear-gradient(135deg, #2563eb, #7c3aed 72%, #06b6d4);
+      box-shadow: 0 9px 22px rgba(79, 70, 229, .26);
+    }
+    .brand-mark svg { width: 23px; height: 23px; }
+    .brand-name { font-size: 19px; font-weight: 780; letter-spacing: -.045em; }
+    .brand-tagline { margin-top: 2px; color: var(--muted); font-size: 12px; }
+    .top-status { display: flex; align-items: center; gap: 10px; }
+    .status-pill, .counter-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 36px;
+      padding: 0 12px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .78);
+      color: #334155;
+      font-size: 12px;
+      font-weight: 650;
+      box-shadow: 0 3px 12px rgba(15, 23, 42, .035);
+    }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 4px rgba(5, 150, 105, .1); }
+    .status-dot.offline { background: #f59e0b; box-shadow: 0 0 0 4px rgba(245, 158, 11, .13); }
+    .counter-pill strong { color: var(--blue); }
+
+    .intro { padding: 8px 0 26px; }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--indigo);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    .intro h1 { margin: 10px 0 8px; font-size: clamp(29px, 4vw, 43px); letter-spacing: -.055em; line-height: 1.08; }
+    .intro p { max-width: 650px; margin: 0; color: var(--body); font-size: 15px; line-height: 1.65; }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1.03fr) minmax(0, .97fr);
+      align-items: start;
+      gap: 20px;
+    }
+    .panel {
+      position: relative;
+      overflow: hidden;
+      border: 1px solid rgba(226, 232, 240, .95);
+      border-radius: var(--radius);
+      background: var(--card);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px);
+      animation: rise-in .55s both;
+    }
+    .panel:nth-child(2) { animation-delay: .08s; }
+    .panel-inner { padding: 23px; }
+    .panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .panel-title { margin: 0; font-size: 17px; font-weight: 750; letter-spacing: -.025em; }
+    .panel-subtitle { margin: 5px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .step-chip { flex: 0 0 auto; padding: 6px 9px; border-radius: 999px; background: #eff6ff; color: #2563eb; font-size: 10px; font-weight: 750; }
+
+    .drop-zone {
+      position: relative;
+      display: flex;
+      min-height: 206px;
+      margin-top: 20px;
+      padding: 24px;
+      align-items: center;
+      justify-content: center;
+      border: 1.5px dashed #cbd5e1;
+      border-radius: 19px;
+      background: linear-gradient(145deg, rgba(239, 246, 255, .7), rgba(250, 245, 255, .58));
+      text-align: center;
+      transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease, background .2s ease;
+      cursor: pointer;
+    }
+    .drop-zone:hover, .drop-zone.dragover {
+      border-color: #818cf8;
+      background: linear-gradient(145deg, rgba(219, 234, 254, .68), rgba(237, 233, 254, .68));
+      box-shadow: 0 0 0 5px rgba(99, 102, 241, .08), 0 16px 34px rgba(79, 70, 229, .08);
+      transform: translateY(-2px);
+    }
+    .drop-zone input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+    .upload-icon {
+      display: grid;
+      place-items: center;
+      width: 52px;
+      height: 52px;
+      margin: 0 auto 13px;
+      border: 1px solid rgba(99, 102, 241, .14);
+      border-radius: 17px;
+      background: white;
+      color: var(--indigo);
+      box-shadow: 0 7px 20px rgba(79, 70, 229, .1);
+    }
+    .upload-icon svg { width: 24px; height: 24px; }
+    .drop-title { margin: 0; font-size: 14px; font-weight: 730; }
+    .drop-copy { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
+    .formats { margin-top: 11px; color: #94a3b8; font-size: 10px; letter-spacing: .02em; }
+    .metadata {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      margin-top: 13px;
+      padding: 11px 12px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: rgba(255,255,255,.74);
+    }
+    .metadata.visible { display: flex; }
+    .file-badge { display: grid; place-items: center; width: 33px; height: 33px; flex: 0 0 auto; border-radius: 10px; background: #eff6ff; color: var(--blue); font-size: 9px; font-weight: 800; }
+    .file-details { min-width: 0; flex: 1; }
+    .file-name { overflow: hidden; color: #1e293b; font-size: 11px; font-weight: 690; text-overflow: ellipsis; white-space: nowrap; }
+    .file-meta { margin-top: 3px; color: var(--muted); font-size: 10px; }
+
+    .preview-wrap { display: none; overflow: hidden; margin-top: 13px; border: 1px solid var(--line); border-radius: 15px; background: #f1f5f9; }
+    .preview-wrap.visible { display: block; }
+    .preview-wrap img, .preview-wrap video { display: block; width: 100%; max-height: 290px; object-fit: contain; background: #f1f5f9; }
+    .preview-caption { padding: 8px 11px; color: var(--muted); font-size: 10px; }
+    .button-row { display: flex; gap: 10px; margin-top: 16px; }
+    .button {
+      display: inline-flex;
+      min-height: 44px;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 0 16px;
+      border: 1px solid transparent;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 730;
+      transition: transform .18s ease, box-shadow .18s ease, background .18s ease;
+    }
+    .button:hover { transform: translateY(-1px); }
+    .button:focus-visible, .filter-chip:focus-visible, .drop-zone:focus-within { outline: 3px solid rgba(37, 99, 235, .25); outline-offset: 2px; }
+    .button-primary { flex: 1; color: white; background: linear-gradient(110deg, var(--blue), var(--indigo)); box-shadow: 0 8px 18px rgba(37, 99, 235, .2); }
+    .button-primary:hover { box-shadow: 0 11px 23px rgba(37, 99, 235, .27); }
+    .button-primary:disabled { cursor: not-allowed; opacity: .48; box-shadow: none; transform: none; }
+    .button-secondary { color: #475569; border-color: var(--line); background: rgba(255,255,255,.8); }
+    .button svg { width: 15px; height: 15px; }
+    .scan-note { margin: 11px 0 0; color: #94a3b8; font-size: 10px; line-height: 1.5; text-align: center; }
+    .error-banner { display: flex; gap: 9px; margin-top: 14px; padding: 12px 13px; border: 1px solid #fecdd3; border-radius: 12px; background: #fff1f2; color: #be123c; font-size: 12px; line-height: 1.5; }
+    .error-banner svg { flex: 0 0 auto; width: 16px; height: 16px; margin-top: 1px; }
+
+    .report-card { min-height: 355px; }
+    .empty-state { display: grid; min-height: 300px; align-content: center; justify-items: center; padding: 24px 12px; text-align: center; }
+    .empty-art { position: relative; display: grid; place-items: center; width: 92px; height: 92px; margin-bottom: 18px; border: 1px solid #e0e7ff; border-radius: 29px; background: linear-gradient(145deg, #eff6ff, #f5f3ff); color: var(--indigo); }
+    .empty-art:before, .empty-art:after { position: absolute; content: ""; border: 1px solid rgba(99,102,241,.15); border-radius: 50%; }
+    .empty-art:before { inset: -9px; }
+    .empty-art:after { inset: -18px; border-color: rgba(99,102,241,.09); }
+    .empty-art svg { width: 38px; height: 38px; }
+    .empty-state h3 { margin: 0; font-size: 15px; letter-spacing: -.02em; }
+    .empty-state p { max-width: 260px; margin: 7px 0 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+
+    .report-content { padding-top: 17px; }
+    .verdict-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .verdict-pill { display: inline-flex; align-items: center; gap: 7px; padding: 7px 10px; border-radius: 999px; font-size: 10px; font-weight: 780; }
+    .verdict-pill.real { background: #ecfdf5; color: #047857; }
+    .verdict-pill.fake { background: #fff1f2; color: #be123c; }
+    .verdict-icon { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .download-button { min-height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: white; color: #475569; font-size: 10px; font-weight: 700; }
+    .download-button:hover { border-color: #a5b4fc; color: var(--indigo); }
+    .report-heading { margin: 16px 0 5px; font-size: clamp(21px, 2.5vw, 27px); letter-spacing: -.045em; line-height: 1.15; }
+    .report-explanation { margin: 0; color: var(--body); font-size: 12px; line-height: 1.6; }
+    .confidence-block { margin-top: 18px; }
+    .confidence-label-row { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 8px; color: #64748b; font-size: 10px; font-weight: 650; }
+    .confidence-label-row strong { color: var(--ink); font-size: 11px; }
+    .confidence-track { height: 9px; overflow: hidden; border-radius: 999px; background: #e2e8f0; }
+    .confidence-fill { width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #22c55e, #059669); transition: width 1s cubic-bezier(.2,.8,.2,1); }
+    .confidence-fill.fake { background: linear-gradient(90deg, #fb7185, #e11d48); }
+    .metric-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 17px; }
+    .metric { padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: rgba(248,250,252,.75); }
+    .metric-label { color: var(--muted); font-size: 9px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+    .metric-value { margin-top: 6px; color: #1e293b; font-size: 12px; font-weight: 760; }
+    .metric-value.high { color: var(--rose); }
+    .metric-value.low { color: var(--green); }
+    .frame-section { margin-top: 17px; }
+    .frame-title { margin: 0 0 8px; font-size: 11px; font-weight: 760; }
+    .frame-list { display: grid; gap: 6px; max-height: 152px; overflow: auto; padding-right: 3px; }
+    .frame-row { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 9px; padding: 8px 9px; border: 1px solid #eef2f7; border-radius: 10px; background: rgba(255,255,255,.7); }
+    .frame-number { color: #334155; font-size: 10px; font-weight: 700; }
+    .frame-time { margin-left: 5px; color: #94a3b8; font-size: 9px; font-weight: 500; }
+    .frame-confidence { color: #64748b; font-size: 9px; font-weight: 700; }
+    .mini-verdict { padding: 4px 6px; border-radius: 99px; font-size: 8px; font-weight: 770; white-space: nowrap; }
+    .mini-verdict.real { background: #ecfdf5; color: #047857; }
+    .mini-verdict.fake { background: #fff1f2; color: #be123c; }
+    .scanned-preview { margin-top: 16px; padding-top: 14px; border-top: 1px solid #eef2f7; }
+    .scanned-preview-label { margin-bottom: 8px; color: var(--muted); font-size: 9px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+    .scanned-preview img, .scanned-preview video { display: block; width: 100%; max-height: 210px; border-radius: 12px; background: #f1f5f9; object-fit: contain; }
+
+    .history-panel { margin: 20px 0 32px; animation-delay: .15s; }
+    .history-inner { padding: 21px 23px 18px; }
+    .history-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+    .history-title-wrap { display: flex; align-items: center; gap: 10px; }
+    .history-icon { display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid #dbeafe; border-radius: 11px; background: #eff6ff; color: var(--blue); }
+    .history-icon svg { width: 17px; height: 17px; }
+    .history-title { margin: 0; font-size: 15px; font-weight: 760; letter-spacing: -.02em; }
+    .history-subtitle { margin: 3px 0 0; color: var(--muted); font-size: 10px; }
+    .history-actions { display: flex; align-items: center; gap: 11px; }
+    .filter-row { display: flex; gap: 5px; padding: 4px; border: 1px solid var(--line); border-radius: 11px; background: #f8fafc; }
+    .filter-chip { padding: 6px 9px; border: 0; border-radius: 8px; background: transparent; color: #64748b; font-size: 9px; font-weight: 700; white-space: nowrap; }
+    .filter-chip.active { background: white; color: var(--indigo); box-shadow: 0 2px 6px rgba(15,23,42,.08); }
+    .clear-button { padding: 7px 9px; border: 0; border-radius: 8px; background: transparent; color: #e11d48; font-size: 10px; font-weight: 700; white-space: nowrap; }
+    .clear-button:hover { background: #fff1f2; }
+    .history-list { display: grid; gap: 8px; margin-top: 16px; }
+    .history-item { display: grid; grid-template-columns: minmax(150px, 1.5fr) .8fr 1fr auto; align-items: center; gap: 12px; padding: 11px 12px; border: 1px solid #edf1f6; border-radius: 13px; background: rgba(255,255,255,.72); animation: fade-in .25s both; }
+    .history-verdict-wrap { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .history-dot { width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%; }
+    .history-dot.real { background: var(--green); }
+    .history-dot.fake { background: var(--rose); }
+    .history-verdict { overflow: hidden; color: #1e293b; font-size: 10px; font-weight: 720; text-overflow: ellipsis; white-space: nowrap; }
+    .history-meta { color: #64748b; font-size: 9px; }
+    .history-confidence { justify-self: end; padding: 5px 7px; border-radius: 8px; font-size: 9px; font-weight: 760; }
+    .history-confidence.real { background: #ecfdf5; color: #047857; }
+    .history-confidence.fake { background: #fff1f2; color: #be123c; }
+    .history-empty { padding: 19px 12px; border: 1px dashed #dbe3ee; border-radius: 12px; color: #94a3b8; font-size: 11px; text-align: center; }
+    .footer { padding: 0 0 25px; color: #94a3b8; font-size: 10px; text-align: center; }
+
+    .scan-overlay { position: absolute; z-index: 3; inset: 0; display: none; align-items: center; justify-content: center; border-radius: inherit; background: rgba(248,250,252,.88); backdrop-filter: blur(8px); }
+    .scan-overlay.visible { display: flex; }
+    .scan-message { width: min(260px, calc(100% - 40px)); text-align: center; }
+    .scan-spinner { position: relative; width: 54px; height: 54px; margin: 0 auto 14px; border: 3px solid #dbeafe; border-top-color: var(--blue); border-right-color: var(--indigo); border-radius: 50%; animation: spin 1s linear infinite; }
+    .scan-spinner:after { position: absolute; top: 23px; left: -13px; width: 74px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, #06b6d4, #6366f1, transparent); content: ""; box-shadow: 0 0 12px rgba(79,70,229,.5); animation: beam 1.7s ease-in-out infinite; }
+    .scan-message strong { display: block; font-size: 14px; }
+    .scan-message span { display: block; margin-top: 5px; color: var(--muted); font-size: 11px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes beam { 0%, 100% { transform: translateY(-13px); opacity: .35; } 50% { transform: translateY(13px); opacity: 1; } }
+    @keyframes rise-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    @media (max-width: 780px) {
+      .shell { width: min(100% - 28px, 600px); }
+      .topbar { padding: 18px 0 24px; }
+      .workspace { grid-template-columns: 1fr; gap: 15px; }
+      .panel-inner { padding: 19px; }
+      .history-inner { padding: 18px; }
+      .report-card { min-height: 0; }
+      .empty-state { min-height: 235px; }
+    }
+    @media (max-width: 540px) {
+      .shell { width: calc(100% - 22px); }
+      .topbar { align-items: flex-start; }
+      .brand-mark { width: 40px; height: 40px; }
+      .brand-name { font-size: 17px; }
+      .brand-tagline { font-size: 10px; }
+      .top-status { flex-direction: column; align-items: flex-end; gap: 6px; }
+      .status-pill, .counter-pill { min-height: 29px; padding: 0 9px; font-size: 9px; }
+      .intro { padding-top: 0; }
+      .intro p { font-size: 13px; }
+      .history-heading { align-items: flex-start; flex-direction: column; }
+      .history-actions { width: 100%; justify-content: space-between; }
+      .filter-row { gap: 1px; }
+      .filter-chip { padding: 6px 7px; font-size: 8px; }
+      .history-item { grid-template-columns: minmax(0, 1fr) auto; gap: 7px 10px; }
+      .history-item .history-meta:nth-child(2) { grid-column: 1; grid-row: 2; }
+      .history-item .history-meta:nth-child(3) { grid-column: 2; grid-row: 1; }
+      .history-confidence { grid-column: 2; grid-row: 2; }
+      .drop-zone { min-height: 186px; }
+      .frame-row { grid-template-columns: 1fr auto; }
+      .frame-confidence { grid-column: 2; grid-row: 2; }
+      .mini-verdict { grid-column: 1; grid-row: 2; justify-self: start; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *:before, *:after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    }
+  </style>
 </head>
 <body>
-    <div class="app-shell">
-        <header class="topbar">
-            <div class="brand">
-                <div class="brand-badge">TF</div>
-                <div>
-                    <div class="brand-name">Trufy AI</div>
-                    <div class="brand-tag">Media Authenticity &amp; Deepfake Forensics</div>
-                </div>
+  <div class="shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Trufy AI home" style="text-decoration:none;color:inherit">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M4.5 7.5 12 3l7.5 4.5v9L12 21l-7.5-4.5v-9Z" stroke="currentColor" stroke-width="1.7"/><path d="m8.2 12.2 2.4 2.4 5.3-5.3" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+        <span>
+          <span class="brand-name">Trufy AI</span>
+          <span class="brand-tagline">Next-Gen Media Forensics</span>
+        </span>
+      </a>
+      <div class="top-status">
+        <span class="status-pill"><span class="status-dot{% if not engine_ready %} offline{% endif %}"></span>{% if engine_ready %}Engine Ready{% else %}Engine Unavailable{% endif %}</span>
+        <span class="counter-pill">Session scans <strong id="scanCounter">0</strong></span>
+      </div>
+    </header>
+
+    <main>
+      <section class="intro">
+        <span class="eyebrow"><span aria-hidden="true">✦</span> Media authenticity lab</span>
+        <h1>Know what you're looking at.</h1>
+        <p>Examine images and video with AI-powered signals, frame-by-frame insight, and a clear forensic report.</p>
+      </section>
+
+      <section class="workspace" aria-label="Media scan workspace">
+        <article class="panel">
+          <div class="panel-inner">
+            <div class="panel-heading">
+              <div>
+                <h2 class="panel-title">Smart Upload Studio</h2>
+                <p class="panel-subtitle">Add an image or video to begin your analysis.</p>
+              </div>
+              <span class="step-chip">STEP 01</span>
             </div>
-            <div class="telemetry">
-                <span class="pill pill-live">● Trufy Engine Ready</span>
-                <span class="pill" id="sessionCount">Session Scans: 0</span>
+
+            <form id="scanForm" method="post" enctype="multipart/form-data">
+              <label class="drop-zone" id="dropZone" for="mediaInput" tabindex="0">
+                <input id="mediaInput" name="media" type="file" accept=".jpg,.jpeg,.png,.webp,.mp4,.avi,.mov,.mkv" required>
+                <span>
+                  <span class="upload-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 15.5v3A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  </span>
+                  <span class="drop-title">Drop your media here</span>
+                  <span class="drop-copy">or <span style="color:#4f46e5;font-weight:700">browse files</span> from your device</span>
+                  <span class="formats">JPG · PNG · WEBP · MP4 · AVI · MOV · MKV &nbsp;·&nbsp; Max 50 MB</span>
+                </span>
+              </label>
+
+              <div class="metadata" id="metadata" aria-live="polite">
+                <span class="file-badge" id="fileBadge">IMG</span>
+                <span class="file-details">
+                  <span class="file-name" id="fileName"></span>
+                  <span class="file-meta" id="fileMeta"></span>
+                </span>
+              </div>
+              <div class="preview-wrap" id="clientPreviewWrap">
+                <img id="imagePreview" alt="Selected image preview" hidden>
+                <video id="videoPreview" controls muted playsinline hidden></video>
+                <div class="preview-caption">Local preview · your file is uploaded only when you start a scan.</div>
+              </div>
+
+              <div class="button-row">
+                <button class="button button-primary" id="scanButton" type="submit" disabled>
+                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12h3l2-6 4 12 2-6h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  Run Trufy Scan
+                </button>
+                <button class="button button-secondary" id="resetButton" type="button">Reset</button>
+              </div>
+              <p class="scan-note">Forensic signals are estimates, not definitive proof of authenticity.</p>
+              {% if error %}
+              <div class="error-banner" role="alert">
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.5"/><path d="M10 6v4.5m0 2.5h.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+                <span>{{ error }}</span>
+              </div>
+              {% endif %}
+            </form>
+          </div>
+          <div class="scan-overlay" id="scanOverlay" aria-live="polite" aria-hidden="true">
+            <div class="scan-message">
+              <div class="scan-spinner" aria-hidden="true"></div>
+              <strong>Scanning your media</strong>
+              <span>Looking for authenticity signals. This can take a moment.</span>
             </div>
-        </header>
+          </div>
+        </article>
 
-        <div class="studio-grid">
-            <section class="panel" id="uploadPanel">
-                <div class="scan-overlay" id="scanOverlay">
-                    <div class="beam"></div>
-                    <div class="scan-label">Trufy AI Scanning Media...</div>
-                    <div class="scan-sub">Analyzing visual artifacts &amp; sampled frames</div>
+        <article class="panel report-card" id="reportPanel">
+          <div class="panel-inner">
+            <div class="panel-heading">
+              <div>
+                <h2 class="panel-title">Forensic Report</h2>
+                <p class="panel-subtitle">Your analysis and evidence summary.</p>
+              </div>
+              <span class="step-chip">STEP 02</span>
+            </div>
+
+            {% if prediction %}
+            {% set is_fake = prediction == "AI-Generated / Deepfake" %}
+            <div class="report-content">
+              <div class="verdict-top">
+                <span class="verdict-pill{% if is_fake %} fake{% else %} real{% endif %}">
+                  <span class="verdict-icon"></span>{{ prediction }}
+                </span>
+                <button class="download-button" id="downloadReport" type="button">↓ &nbsp;Download JSON</button>
+              </div>
+              <h3 class="report-heading">{% if is_fake %}Synthetic signals detected{% else %}Authentic signals detected{% endif %}</h3>
+              <p class="report-explanation">
+                {% if is_fake %}The model found visual patterns associated with AI-generated or manipulated media. Review the frame evidence before drawing conclusions.{% else %}The model found patterns more consistent with authentic media. Automated analysis cannot guarantee an image or video is unaltered.{% endif %}
+              </p>
+
+              <div class="confidence-block">
+                <div class="confidence-label-row"><span>Model confidence</span><strong>{{ confidence }}%</strong></div>
+                <div class="confidence-track" role="progressbar" aria-label="Model confidence" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ confidence }}">
+                  <div class="confidence-fill{% if is_fake %} fake{% endif %}" id="confidenceBar" data-width="{{ confidence }}"></div>
                 </div>
+              </div>
 
-                <div class="panel-title">1. Upload Media for Inspection</div>
-                <div class="panel-sub">Select or drag-and-drop an image or video file to verify authenticity.</div>
+              <div class="metric-grid">
+                <div class="metric"><div class="metric-label">Risk level</div><div class="metric-value{% if is_fake %} high{% else %} low{% endif %}">{% if is_fake %}HIGH RISK{% else %}LOW RISK{% endif %}</div></div>
+                <div class="metric"><div class="metric-label">Media type</div><div class="metric-value">{{ file_type }}</div></div>
+              </div>
 
-                <form method="POST" enctype="multipart/form-data" id="scanForm">
-                    <div class="dropzone" id="dropzone">
-                        <div class="dz-icon">🛡️</div>
-                        <div class="dz-main">Drop image or video here, or click to browse</div>
-                        <div class="dz-sub">Supports JPG, JPEG, PNG, WEBP, MP4, AVI, MOV, MKV</div>
-                        <input type="file" id="fileInput" name="media_file" accept="image/*,video/*" required>
-                    </div>
+              {% if frame_breakdown %}
+              <section class="frame-section" aria-label="Video frame breakdown">
+                <h4 class="frame-title">Frame breakdown <span style="color:#94a3b8;font-weight:550">· {{ frame_breakdown|length }} sampled</span></h4>
+                <div class="frame-list">
+                  {% for frame in frame_breakdown %}
+                  {% set frame_fake = frame.prediction == "AI-Generated / Deepfake" %}
+                  <div class="frame-row">
+                    <span class="frame-number">Frame {{ frame.frame_number }}<span class="frame-time">{{ frame.timestamp_seconds }}s</span></span>
+                    <span class="mini-verdict{% if frame_fake %} fake{% else %} real{% endif %}">{% if frame_fake %}AI / Deepfake{% else %}Authentic{% endif %}</span>
+                    <span class="frame-confidence">{{ frame.confidence }}%</span>
+                  </div>
+                  {% endfor %}
+                </div>
+              </section>
+              {% endif %}
 
-                    <div class="meta-bar" id="metaBar">
-                        <span id="metaName">File: -</span>
-                        <span id="metaSize">Size: -</span>
-                    </div>
-
-                    <div class="preview-stage" id="previewStage">
-                        <img id="liveImg" alt="Preview">
-                        <video id="liveVid" controls></video>
-                    </div>
-
-                    <div class="btn-row">
-                        <button type="submit" class="btn-primary" id="submitBtn">Run Trufy Scan</button>
-                        <button type="button" class="btn-secondary" id="resetBtn">Reset</button>
-                    </div>
-                </form>
-
-                {% if error %}
-                    <div class="error-banner">⚠️ {{ error }}</div>
-                {% endif %}
-            </section>
-
-            <section class="panel">
-                <div class="panel-title">2. Trufy Forensic Report</div>
-                <div class="panel-sub">Verdict, confidence score, frame analysis, and exportable report.</div>
-
-                {% if prediction %}
-                    {% set is_fake = 'AI-Generated' in prediction or 'Deepfake' in prediction %}
-                    <div class="verdict-box" id="currentResult"
-                         data-pred="{{ prediction }}"
-                         data-conf="{{ confidence }}"
-                         data-type="{{ file_type or 'media' }}"
-                         data-url="{{ file_url or '' }}">
-                        <div class="verdict-top">
-                            <span class="badge {% if is_fake %}badge-fake{% else %}badge-real{% endif %}">
-                                {% if is_fake %}AI / Deepfake Signal{% else %}Authentic Signal{% endif %}
-                            </span>
-                            <button type="button" class="chip" id="downloadJsonBtn">Download JSON</button>
-                        </div>
-
-                        <div class="verdict-heading {% if is_fake %}verdict-fake{% else %}verdict-real{% endif %}">
-                            {{ prediction }}
-                        </div>
-
-                        <div class="verdict-desc">
-                            {% if is_fake %}
-                                Synthetic generation or manipulation indicators detected in scanned visual content.
-                            {% else %}
-                                Visual features match authentic media patterns without strong synthetic indicators.
-                            {% endif %}
-                        </div>
-
-                        <div class="meter-head">
-                            <span>Confidence Score</span>
-                            <span>{{ confidence }}%</span>
-                        </div>
-                        <div class="bar-bg">
-                            <div class="bar-fill {% if is_fake %}fill-fake{% else %}fill-real{% endif %}" id="confidenceBar" data-width="{{ confidence }}"></div>
-                        </div>
-
-                        <div class="metrics-grid">
-                            <div class="metric-tile">
-                                <div class="metric-k">Risk Level</div>
-                                <div class="metric-v {% if is_fake %}risk-fake{% else %}risk-real{% endif %}">
-                                    {% if is_fake %}HIGH RISK{% else %}LOW RISK{% endif %}
-                                </div>
-                            </div>
-                            <div class="metric-tile">
-                                <div class="metric-k">Media Type</div>
-                                <div class="metric-v">{{ (file_type or 'media') | capitalize }}</div>
-                            </div>
-                        </div>
-
-                        {% if frame_breakdown %}
-                            <div class="frames-box">
-                                <div class="frames-title">Sampled Video Frame Breakdown</div>
-                                {% for item in frame_breakdown %}
-                                    <div class="frame-row">
-                                        <span>Frame #{{ item.frame }} ({{ item.time_sec }}s)</span>
-                                        <strong>{{ item.verdict }} • {{ item.confidence }}%</strong>
-                                    </div>
-                                {% endfor %}
-                            </div>
-                        {% endif %}
-
-                        <div class="result-media">
-                            {% if file_type == 'image' %}
-                                <img src="{{ file_url }}" alt="Analyzed Image">
-                            {% elif file_type == 'video' %}
-                                <video controls src="{{ file_url }}"></video>
-                            {% endif %}
-                        </div>
-                    </div>
+              {% if file_url %}
+              <div class="scanned-preview">
+                <div class="scanned-preview-label">Scanned {{ file_type|lower }}</div>
+                {% if file_type == "Video" %}
+                <video src="{{ file_url }}" controls preload="metadata"></video>
                 {% else %}
-                    <div class="empty-state">
-                        <div style="font-size: 28px; margin-bottom: 8px;">🔎</div>
-                        <div style="font-weight: 700; color: #e2e8f0; margin-bottom: 4px;">No Trufy Scan Yet</div>
-                        <div style="font-size: 13px;">Upload an image or video on the left to inspect results and export a JSON report.</div>
-                    </div>
+                <img src="{{ file_url }}" alt="Scanned image">
                 {% endif %}
-            </section>
-        </div>
-
-        <section class="history-panel">
-            <div class="history-head">
-                <div>
-                    <div class="panel-title">3. Trufy Session History</div>
-                    <div class="panel-sub" style="margin-bottom: 0;">Review and filter scans run in this browser.</div>
-                </div>
-                <div class="filter-group">
-                    <button type="button" class="chip active" data-filter="ALL">All</button>
-                    <button type="button" class="chip" data-filter="REAL">Real</button>
-                    <button type="button" class="chip" data-filter="FAKE">AI / Deepfake</button>
-                    <button type="button" class="chip" id="clearHistoryBtn">Clear</button>
-                </div>
+              </div>
+              {% endif %}
             </div>
-            <div class="history-list" id="historyList"></div>
-        </section>
-    </div>
+            {% else %}
+            <div class="empty-state">
+              <div class="empty-art" aria-hidden="true">
+                <svg viewBox="0 0 40 40" fill="none"><path d="M7 11.5A3.5 3.5 0 0 1 10.5 8h19a3.5 3.5 0 0 1 3.5 3.5v17a3.5 3.5 0 0 1-3.5 3.5h-19A3.5 3.5 0 0 1 7 28.5v-17Z" stroke="currentColor" stroke-width="1.7"/><circle cx="15" cy="15" r="2.5" stroke="currentColor" stroke-width="1.7"/><path d="m9 28 8-8 5 5 4-4 7 7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </div>
+              <h3>Your report will appear here</h3>
+              <p>Upload an image or video to see its authenticity signals, confidence, and sampled frame analysis.</p>
+            </div>
+            {% endif %}
+          </div>
+        </article>
+      </section>
 
-    <script id="frameDataJson" type="application/json">{{ frame_breakdown | default([]) | tojson }}</script>
-    <script>
-        const visibleTemplateText = document.body.cloneNode(true);
-        visibleTemplateText.querySelectorAll('script, style').forEach((element) => element.remove());
-        const visibleTemplateSource = visibleTemplateText.textContent || '';
-        const jinjaBlockStart = String.fromCharCode(123, 37);
-        const jinjaExpressionStart = String.fromCharCode(123, 123);
-        if (visibleTemplateSource.includes(jinjaBlockStart) || visibleTemplateSource.includes(jinjaExpressionStart)) {
-            const reportPanels = document.querySelectorAll('.studio-grid > .panel');
-            if (reportPanels.length > 1) {
-                reportPanels[1].innerHTML = `
-                    <div class="panel-title">2. Trufy Forensic Report</div>
-                    <div class="panel-sub">The Flask server is required to render this page.</div>
-                    <div class="empty-state">
-                        <div style="font-size:28px;margin-bottom:8px;">🚀</div>
-                        <div style="font-weight:700;color:#e2e8f0;margin-bottom:4px;">Start the Trufy AI server</div>
-                        <div style="font-size:13px;">Run start_server.py, then open http://localhost:5000</div>
-                    </div>
-                `;
-            }
+      <section class="panel history-panel" aria-label="Session scan history">
+        <div class="history-inner">
+          <div class="history-heading">
+            <div class="history-title-wrap">
+              <span class="history-icon" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><path d="M3.3 7.2A7 7 0 1 1 3 10m.3-2.8V3.8m0 3.4h3.4M10 6v4l2.7 1.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+              <span><h2 class="history-title">Session History</h2><p class="history-subtitle">Your recent scans, stored on this device.</p></span>
+            </div>
+            <div class="history-actions">
+              <div class="filter-row" role="group" aria-label="Filter scan history">
+                <button class="filter-chip active" type="button" data-filter="all">All</button>
+                <button class="filter-chip" type="button" data-filter="real">Real</button>
+                <button class="filter-chip" type="button" data-filter="fake">AI / Deepfake</button>
+              </div>
+              <button class="clear-button" id="clearHistory" type="button">Clear History</button>
+            </div>
+          </div>
+          <div class="history-list" id="historyList" aria-live="polite"></div>
+        </div>
+      </section>
+      <p class="footer">Trufy AI · Automated media forensics for informed review</p>
+    </main>
+  </div>
+
+  <script id="frameDataJson" type="application/json">{{ frame_breakdown | default([]) | tojson }}</script>
+  <script id="reportDataJson" type="application/json">{{ report_json | default(none) | tojson }}</script>
+  <script>
+    (() => {
+      "use strict";
+      const historyKey = "trufy_ai_scan_history_v1";
+      const maxHistory = 20;
+      const fileInput = document.getElementById("mediaInput");
+      const dropZone = document.getElementById("dropZone");
+      const metadata = document.getElementById("metadata");
+      const fileName = document.getElementById("fileName");
+      const fileMeta = document.getElementById("fileMeta");
+      const fileBadge = document.getElementById("fileBadge");
+      const previewWrap = document.getElementById("clientPreviewWrap");
+      const imagePreview = document.getElementById("imagePreview");
+      const videoPreview = document.getElementById("videoPreview");
+      const scanButton = document.getElementById("scanButton");
+      let activeObjectUrl = null;
+      let selectedFile = null;
+      let activeFilter = "all";
+
+      function readHistory() {
+        try {
+          const value = JSON.parse(localStorage.getItem(historyKey) || "[]");
+          return Array.isArray(value) ? value.filter(item => item && typeof item === "object") : [];
+        } catch (_error) {
+          return [];
+        }
+      }
+
+      function saveHistory(items) {
+        localStorage.setItem(historyKey, JSON.stringify(items.slice(0, maxHistory)));
+      }
+
+      function setCounter(count) {
+        document.getElementById("scanCounter").textContent = String(count);
+      }
+
+      function renderHistory() {
+        const items = readHistory().filter(item => activeFilter === "all" || item.kind === activeFilter);
+        const list = document.getElementById("historyList");
+        list.replaceChildren();
+        if (!items.length) {
+          const empty = document.createElement("div");
+          empty.className = "history-empty";
+          empty.textContent = activeFilter === "all" ? "No scans yet. Your completed scans will show up here." : "No scans match this filter.";
+          list.appendChild(empty);
+          return;
         }
 
-        const fileInput = document.getElementById('fileInput');
-        const dropzone = document.getElementById('dropzone');
-        const metaBar = document.getElementById('metaBar');
-        const metaName = document.getElementById('metaName');
-        const metaSize = document.getElementById('metaSize');
-        const previewStage = document.getElementById('previewStage');
-        const liveImg = document.getElementById('liveImg');
-        const liveVid = document.getElementById('liveVid');
-        const scanForm = document.getElementById('scanForm');
-        const scanOverlay = document.getElementById('scanOverlay');
-        const resetBtn = document.getElementById('resetBtn');
-        const historyList = document.getElementById('historyList');
-        const sessionCount = document.getElementById('sessionCount');
-        const clearHistoryBtn = document.getElementById('clearHistoryBtn');
-        const chips = document.querySelectorAll('.chip[data-filter]');
+        for (const item of items) {
+          const row = document.createElement("div");
+          row.className = "history-item";
+          const verdictWrap = document.createElement("div");
+          verdictWrap.className = "history-verdict-wrap";
+          const dot = document.createElement("span");
+          dot.className = `history-dot ${item.kind === "fake" ? "fake" : "real"}`;
+          const verdict = document.createElement("span");
+          verdict.className = "history-verdict";
+          verdict.textContent = item.prediction;
+          verdictWrap.append(dot, verdict);
 
-        const STORAGE_KEY = 'trufy_ai_scan_history_v1';
-        let activeFilter = 'ALL';
-        let currentObjectUrl = null;
-
-        function formatBytes(bytes) {
-            if (!bytes) return '0 KB';
-            const kb = bytes / 1024;
-            if (kb < 1024) return kb.toFixed(1) + ' KB';
-            return (kb / 1024).toFixed(2) + ' MB';
+          const media = document.createElement("span");
+          media.className = "history-meta";
+          media.textContent = item.mediaType;
+          const date = document.createElement("span");
+          date.className = "history-meta";
+          date.textContent = new Date(item.timestamp).toLocaleString();
+          const confidence = document.createElement("span");
+          confidence.className = `history-confidence ${item.kind === "fake" ? "fake" : "real"}`;
+          confidence.textContent = `${item.confidence}%`;
+          row.append(verdictWrap, media, date, confidence);
+          list.appendChild(row);
         }
+      }
 
-        function showPreview(file) {
-            if (!file) return;
-            if (currentObjectUrl) {
-                URL.revokeObjectURL(currentObjectUrl);
-            }
+      function formatSize(bytes) {
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+      }
 
-            metaBar.style.display = 'flex';
-            metaName.textContent = 'File: ' + file.name;
-            metaSize.textContent = 'Size: ' + formatBytes(file.size);
-
-            currentObjectUrl = URL.createObjectURL(file);
-            previewStage.style.display = 'block';
-
-            if (file.type.startsWith('image/')) {
-                liveImg.src = currentObjectUrl;
-                liveImg.style.display = 'block';
-                liveVid.style.display = 'none';
-            } else if (file.type.startsWith('video/')) {
-                liveVid.src = currentObjectUrl;
-                liveVid.style.display = 'block';
-                liveImg.style.display = 'none';
-            }
+      function clearPreview() {
+        if (activeObjectUrl) {
+          URL.revokeObjectURL(activeObjectUrl);
+          activeObjectUrl = null;
         }
+        imagePreview.removeAttribute("src");
+        videoPreview.removeAttribute("src");
+        imagePreview.hidden = true;
+        videoPreview.hidden = true;
+        previewWrap.classList.remove("visible");
+      }
 
-        function resetForm() {
-            if (currentObjectUrl) {
-                URL.revokeObjectURL(currentObjectUrl);
-                currentObjectUrl = null;
-            }
-            scanForm.reset();
-            metaBar.style.display = 'none';
-            previewStage.style.display = 'none';
-            liveImg.removeAttribute('src');
-            liveVid.removeAttribute('src');
+      function showFile(file) {
+        selectedFile = file || null;
+        clearPreview();
+        if (!file) {
+          metadata.classList.remove("visible");
+          scanButton.disabled = true;
+          return;
         }
+        const extension = file.name.split(".").pop().toLowerCase();
+        const isVideo = ["mp4", "avi", "mov", "mkv"].includes(extension);
+        fileName.textContent = file.name;
+        fileMeta.textContent = `${formatSize(file.size)} · ${isVideo ? "Video" : "Image"}`;
+        fileBadge.textContent = isVideo ? "VID" : "IMG";
+        metadata.classList.add("visible");
+        scanButton.disabled = file.size > 50 * 1024 * 1024;
+        if (file.size > 50 * 1024 * 1024) {
+          fileMeta.textContent += " · Exceeds 50 MB limit";
+        }
+        activeObjectUrl = URL.createObjectURL(file);
+        if (isVideo) {
+          videoPreview.src = activeObjectUrl;
+          videoPreview.hidden = false;
+        } else {
+          imagePreview.src = activeObjectUrl;
+          imagePreview.hidden = false;
+        }
+        previewWrap.classList.add("visible");
+      }
 
-        dropzone.addEventListener('click', () => fileInput.click());
-        fileInput.addEventListener('change', (e) => showPreview(e.target.files[0]));
-        resetBtn.addEventListener('click', resetForm);
-
-        dropzone.addEventListener('dragover', (e) => {
-            e.preventDefault();
-            dropzone.classList.add('active');
+      fileInput.addEventListener("change", () => showFile(fileInput.files[0]));
+      for (const eventName of ["dragenter", "dragover"]) {
+        dropZone.addEventListener(eventName, event => {
+          event.preventDefault();
+          dropZone.classList.add("dragover");
         });
-
-        dropzone.addEventListener('dragleave', () => dropzone.classList.remove('active'));
-
-        dropzone.addEventListener('drop', (e) => {
-            e.preventDefault();
-            dropzone.classList.remove('active');
-            if (e.dataTransfer.files.length > 0) {
-                fileInput.files = e.dataTransfer.files;
-                showPreview(e.dataTransfer.files[0]);
-            }
+      }
+      for (const eventName of ["dragleave", "drop"]) {
+        dropZone.addEventListener(eventName, event => {
+          event.preventDefault();
+          dropZone.classList.remove("dragover");
         });
+      }
+      dropZone.addEventListener("drop", event => {
+        const file = event.dataTransfer.files[0];
+        if (!file) return;
+        const transfer = new DataTransfer();
+        transfer.items.add(file);
+        fileInput.files = transfer.files;
+        showFile(file);
+      });
+      dropZone.addEventListener("keydown", event => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          fileInput.click();
+        }
+      });
 
-        scanForm.addEventListener('submit', () => {
-            if (fileInput.files.length > 0) {
-                scanOverlay.style.display = 'flex';
-            }
+      document.getElementById("resetButton").addEventListener("click", () => {
+        fileInput.value = "";
+        showFile(null);
+        window.location.assign("/");
+      });
+      document.getElementById("scanForm").addEventListener("submit", event => {
+        if (!selectedFile) {
+          event.preventDefault();
+          return;
+        }
+        scanButton.disabled = true;
+        const overlay = document.getElementById("scanOverlay");
+        overlay.classList.add("visible");
+        overlay.setAttribute("aria-hidden", "false");
+      });
+
+      document.querySelectorAll(".filter-chip").forEach(button => {
+        button.addEventListener("click", () => {
+          activeFilter = button.dataset.filter;
+          document.querySelectorAll(".filter-chip").forEach(chip => chip.classList.toggle("active", chip === button));
+          renderHistory();
         });
-
-        function loadHistory() {
-            try {
-                return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-            } catch {
-                return [];
-            }
-        }
-
-        function saveHistory(items) {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-        }
-
-        function renderHistory() {
-            const items = loadHistory();
-            sessionCount.textContent = 'Session Scans: ' + items.length;
-
-            const filtered = items.filter((item) => {
-                if (activeFilter === 'FAKE') return item.isFake;
-                if (activeFilter === 'REAL') return !item.isFake;
-                return true;
-            });
-
-            if (filtered.length === 0) {
-                historyList.innerHTML = '<div style="color:#94a3b8; font-size:13px; padding:8px 0;">No Trufy scans matching this filter yet.</div>';
-                return;
-            }
-
-            historyList.innerHTML = filtered.map((item) => `
-                <div class="history-item">
-                    <div>
-                        <strong style="color:#f8fafc;">${item.prediction}</strong>
-                        <div style="font-size:12px; color:#94a3b8;">Type: ${item.mediaType.toUpperCase()} • ${item.time}</div>
-                    </div>
-                    <span class="badge ${item.isFake ? 'badge-fake' : 'badge-real'}">${item.confidence}%</span>
-                </div>
-            `).join('');
-        }
-
-        const confidenceBar = document.getElementById('confidenceBar');
-        if (confidenceBar) {
-            const targetWidth = Number(confidenceBar.getAttribute('data-width')) || 0;
-            requestAnimationFrame(() => {
-                confidenceBar.style.width = Math.min(100, Math.max(0, targetWidth)) + '%';
-            });
-        }
-
-        const resultEl = document.getElementById('currentResult');
-        if (resultEl) {
-            const pred = resultEl.getAttribute('data-pred');
-            const conf = resultEl.getAttribute('data-conf');
-            const mType = resultEl.getAttribute('data-type');
-            const fileUrl = resultEl.getAttribute('data-url');
-            const isFake = pred.includes('AI-Generated') || pred.includes('Deepfake');
-            const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-
-            let frames = [];
-            try {
-                frames = JSON.parse(document.getElementById('frameDataJson').textContent || '[]');
-            } catch {
-                frames = [];
-            }
-
-            const currentItems = loadHistory();
-            const scanId = fileUrl ? `${fileUrl}|${pred}|${conf}` : `${pred}|${conf}|${mType}`;
-            if (currentItems.length === 0 || currentItems[0].scanId !== scanId) {
-                currentItems.unshift({
-                    scanId: scanId,
-                    prediction: pred,
-                    confidence: conf,
-                    mediaType: mType,
-                    isFake: isFake,
-                    time: nowTime
-                });
-                saveHistory(currentItems.slice(0, 20));
-            }
-
-            const downloadBtn = document.getElementById('downloadJsonBtn');
-            if (downloadBtn) {
-                downloadBtn.addEventListener('click', () => {
-                    const reportPayload = {
-                        platform: 'Trufy AI',
-                        generated_at: new Date().toISOString(),
-                        media_type: mType,
-                        prediction: pred,
-                        confidence_percent: Number(conf),
-                        risk_level: isFake ? 'HIGH RISK' : 'LOW RISK',
-                        frame_breakdown: frames
-                    };
-                    const blob = new Blob([JSON.stringify(reportPayload, null, 2)], { type: 'application/json' });
-                    const url = URL.createObjectURL(blob);
-                    const link = document.createElement('a');
-                    link.href = url;
-                    link.download = `trufy-ai-report-${Date.now()}.json`;
-                    link.click();
-                    URL.revokeObjectURL(url);
-                });
-            }
-        }
-
-        chips.forEach((chip) => {
-            chip.addEventListener('click', () => {
-                chips.forEach((c) => c.classList.remove('active'));
-                chip.classList.add('active');
-                activeFilter = chip.getAttribute('data-filter');
-                renderHistory();
-            });
-        });
-
-        clearHistoryBtn.addEventListener('click', () => {
-            localStorage.removeItem(STORAGE_KEY);
-            renderHistory();
-        });
-
+      });
+      document.getElementById("clearHistory").addEventListener("click", () => {
+        localStorage.removeItem(historyKey);
         renderHistory();
-    </script>
+        setCounter(0);
+      });
+
+      const reportNode = document.getElementById("reportDataJson");
+      let report = null;
+      try {
+        report = JSON.parse(reportNode.textContent);
+      } catch (_error) {
+        report = null;
+      }
+
+      if (report && report.prediction && report.generated_at) {
+        const scans = readHistory();
+        const scanId = report.scan_id || `${report.generated_at}|${report.prediction}|${report.media_type}|${report.confidence_percent}`;
+        if (!scans.some(item => item.id === scanId)) {
+          scans.unshift({
+            id: scanId,
+            kind: report.prediction === "AI-Generated / Deepfake" ? "fake" : "real",
+            prediction: report.prediction,
+            mediaType: report.media_type,
+            confidence: report.confidence_percent,
+            timestamp: report.generated_at
+          });
+          saveHistory(scans);
+        }
+      }
+
+      const allScans = readHistory();
+      setCounter(allScans.length);
+      renderHistory();
+
+      const confidenceBar = document.getElementById("confidenceBar");
+      if (confidenceBar) {
+        const width = Math.max(0, Math.min(100, Number(confidenceBar.dataset.width) || 0));
+        requestAnimationFrame(() => { confidenceBar.style.width = `${width}%`; });
+      }
+
+      const downloadButton = document.getElementById("downloadReport");
+      if (downloadButton && report) {
+        downloadButton.addEventListener("click", () => {
+          const blob = new Blob([JSON.stringify(report, null, 2)], { type: "application/json" });
+          const downloadUrl = URL.createObjectURL(blob);
+          const anchor = document.createElement("a");
+          anchor.href = downloadUrl;
+          anchor.download = "trufy-ai-forensic-report.json";
+          anchor.click();
+          URL.revokeObjectURL(downloadUrl);
+        });
+      }
+
+      window.addEventListener("beforeunload", clearPreview);
+    })();
+  </script>
 </body>
 </html>

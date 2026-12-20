@@ -1,197 +1,276 @@
+import hashlib
 import os
 import uuid
+import warnings
+from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 import cv2
+from flask import Flask, Response, render_template, request, url_for
 from PIL import Image, UnidentifiedImageError
-from flask import Flask, render_template, request
-from transformers import pipeline
+from werkzeug.exceptions import RequestEntityTooLarge
 from werkzeug.utils import secure_filename
 
-BASE_DIR = Path(__file__).resolve().parent
-UPLOAD_FOLDER = BASE_DIR / "static" / "uploads"
-
 app = Flask(__name__)
-app.config["UPLOAD_FOLDER"] = str(UPLOAD_FOLDER)
-app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024
+app.config["UPLOAD_FOLDER"] = "static/uploads"
+app.config["MAX_CONTENT_LENGTH"] = 50 * 1024 * 1024
+PUBLIC_SITE_URL = os.environ.get("PUBLIC_SITE_URL", "https://trufyai.com").rstrip("/")
 
-detector = None
+UPLOAD_FOLDER = Path(app.config["UPLOAD_FOLDER"])
+UPLOAD_FOLDER.mkdir(parents=True, exist_ok=True)
 
-IMAGE_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
-VIDEO_EXTENSIONS = {"mp4", "avi", "mov", "mkv"}
-ALLOWED_EXTENSIONS = IMAGE_EXTENSIONS | VIDEO_EXTENSIONS
+ALLOWED_EXTENSIONS = {
+    ".jpg",
+    ".jpeg",
+    ".png",
+    ".webp",
+    ".mp4",
+    ".avi",
+    ".mov",
+    ".mkv",
+}
+IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+VIDEO_EXTENSIONS = {".mp4", ".avi", ".mov", ".mkv"}
+FRAME_SAMPLE_COUNT = 6
+
+classifier: Any = None
+MODEL_ERROR: str | None = None
+
+try:
+    from transformers import pipeline
+
+    classifier = pipeline(
+        "image-classification", model="umm-maybe/AI-image-detector"
+    )
+except Exception as exc:
+    MODEL_ERROR = str(exc)
+    app.logger.exception("Unable to load the image classification model.")
 
 
-@app.after_request
-def add_no_cache_headers(response):
-    if request.path == "/" or request.path.startswith("/static/"):
-        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
-        response.headers["Pragma"] = "no-cache"
-    return response
+def classify_pil_image(pil_img: Image.Image) -> tuple[bool, str, float]:
+    """Classify a PIL image and return its verdict, top label, and confidence."""
+    if classifier is None:
+        raise RuntimeError("The AI detection model is unavailable.") from None
 
-
-def get_detector():
-    global detector
-    if detector is None:
-        print("Loading AI Detection Model...")
-        detector = pipeline("image-classification", model="umm-maybe/AI-image-detector")
-    return detector
-
-
-def classify_pil_image(pil_img):
-    results = get_detector()(pil_img.convert("RGB"))
+    results = classifier(pil_img.convert("RGB"))
     if isinstance(results, dict):
-        results = [results]
-    if not results:
-        raise RuntimeError("The AI detector returned no result")
-    top = results[0] if isinstance(results[0], dict) else {}
-    label = str(top.get("label", ""))
-    score = float(top.get("score", 0.0))
-    is_fake = "artificial" in label.lower() or "fake" in label.lower()
-    label = "AI-Generated / Deepfake" if is_fake else "Real / Authentic"
-    score = round(score * 100, 2)
-    return is_fake, label, score
+        top_result = results
+    elif results:
+        top_result = results[0]
+    else:
+        raise ValueError("The classifier returned no results.")
+
+    label = str(top_result.get("label", "unknown"))
+    score = float(top_result.get("score", 0.0))
+    confidence_percent = round(max(0.0, min(1.0, score)) * 100, 2)
+    normalized_label = label.casefold()
+    is_fake = "artificial" in normalized_label or "fake" in normalized_label
+    return is_fake, label, confidence_percent
 
 
-def analyze_image(image_path):
+def verdict_for(is_fake: bool) -> str:
+    return "AI-Generated / Deepfake" if is_fake else "Real / Authentic"
+
+
+def allowed_file(filename: str) -> bool:
+    return Path(filename).suffix.casefold() in ALLOWED_EXTENSIONS
+
+
+def classify_video(video_path: Path) -> tuple[bool, float, list[dict[str, Any]]]:
+    capture = cv2.VideoCapture(str(video_path))
+    if not capture.isOpened():
+        capture.release()
+        raise ValueError("This video could not be opened. Try another supported video.")
+
     try:
-        with Image.open(image_path) as img:
-            _is_fake, label, score = classify_pil_image(img)
-    except (UnidentifiedImageError, OSError) as exc:
-        raise ValueError("The uploaded image could not be read") from exc
-    return label, score, []
+        frame_count = int(capture.get(cv2.CAP_PROP_FRAME_COUNT))
+        fps = float(capture.get(cv2.CAP_PROP_FPS))
+        if frame_count <= 0 or fps <= 0:
+            raise ValueError("The video has no readable frames or duration.")
 
+        sample_indexes = [
+            int(round(index * (frame_count - 1) / (FRAME_SAMPLE_COUNT - 1)))
+            for index in range(FRAME_SAMPLE_COUNT)
+        ]
+        breakdown: list[dict[str, Any]] = []
 
-def analyze_video(video_path):
-    cap = cv2.VideoCapture(video_path)
-    if not cap.isOpened():
-        cap.release()
-        raise ValueError("The uploaded video could not be read")
-
-    try:
-        total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-        fps = cap.get(cv2.CAP_PROP_FPS) or 24.0
-        sample_count = min(6, total_frames) if total_frames > 0 else 6
-        if sample_count < 1:
-            raise ValueError("The uploaded video contains no readable frames")
-        step = max(1, total_frames // sample_count) if total_frames > 0 else 1
-
-        fake_scores = []
-        real_scores = []
-        frame_breakdown = []
-
-        frame_idx = 0
-        sampled_num = 0
-        while sampled_num < sample_count:
-            if total_frames > 0:
-                cap.set(cv2.CAP_PROP_POS_FRAMES, frame_idx)
-            ret, frame = cap.read()
-            if not ret:
-                break
+        for frame_number, frame_index in enumerate(sample_indexes, start=1):
+            capture.set(cv2.CAP_PROP_POS_FRAMES, frame_index)
+            success, frame = capture.read()
+            if not success:
+                continue
 
             rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-            pil_img = Image.fromarray(rgb_frame)
-            is_fake, _, score = classify_pil_image(pil_img)
-            timestamp_sec = round(frame_idx / fps, 1) if fps > 0 else sampled_num
+            image = Image.fromarray(rgb_frame)
+            is_fake, label, confidence = classify_pil_image(image)
+            breakdown.append(
+                {
+                    "frame_number": frame_number,
+                    "timestamp_seconds": round(frame_index / fps, 2),
+                    "prediction": verdict_for(is_fake),
+                    "confidence": confidence,
+                    "label": label,
+                }
+            )
 
-            if is_fake:
-                fake_scores.append(score)
-            else:
-                real_scores.append(score)
+        if not breakdown:
+            raise ValueError("No readable frames were found in this video.")
 
-            frame_breakdown.append({
-                "frame": sampled_num + 1,
-                "time_sec": timestamp_sec,
-                "verdict": "AI / Deepfake" if is_fake else "Real",
-                "confidence": score
-            })
-
-            sampled_num += 1
-            frame_idx += step
+        fake_results = [
+            item for item in breakdown if item["prediction"] == verdict_for(True)
+        ]
+        real_results = [
+            item for item in breakdown if item["prediction"] == verdict_for(False)
+        ]
+        is_fake = len(fake_results) > len(real_results)
+        matching_results = fake_results if is_fake else real_results
+        aggregate_confidence = round(
+            sum(item["confidence"] for item in matching_results)
+            / len(matching_results),
+            2,
+        )
+        return is_fake, aggregate_confidence, breakdown
     finally:
-        cap.release()
-
-    if len(fake_scores) > len(real_scores):
-        avg_score = round(sum(fake_scores) / len(fake_scores), 2)
-        return "AI-Generated / Deepfake (Video)", avg_score, frame_breakdown
-    elif len(real_scores) > len(fake_scores):
-        avg_score = round(sum(real_scores) / len(real_scores), 2)
-        return "Real / Authentic (Video)", avg_score, frame_breakdown
-    else:
-        return "Unable to Process Video", 0.0, []
+        capture.release()
 
 
-@app.route('/', methods=['GET', 'POST'])
-def index():
-    prediction = None
-    confidence = None
-    file_url = None
-    file_type = None
-    frame_breakdown = []
-
-    if request.method == 'POST':
-        if 'media_file' not in request.files:
-            return render_template('index.html', error="No file selected")
-
-        file = request.files['media_file']
-        if file.filename == '':
-            return render_template('index.html', error="No file selected")
-
-        original_filename = secure_filename(file.filename)
-        if not original_filename:
-            return render_template('index.html', error="Invalid file name")
-
-        ext = original_filename.rsplit('.', 1)[1].lower() if '.' in original_filename else ''
-        if ext not in ALLOWED_EXTENSIONS:
-            return render_template('index.html', error="Unsupported file format!")
-
-        upload_folder = Path(app.config["UPLOAD_FOLDER"])
-        upload_folder.mkdir(parents=True, exist_ok=True)
-        filename = f"{uuid.uuid4().hex}_{original_filename}"
-        filepath = upload_folder / filename
-        try:
-            file.save(str(filepath))
-            file_url = f"/static/uploads/{filename}"
-
-            if ext in IMAGE_EXTENSIONS:
-                file_type = 'image'
-                prediction, confidence, frame_breakdown = analyze_image(filepath)
-            elif ext in VIDEO_EXTENSIONS:
-                file_type = 'video'
-                prediction, confidence, frame_breakdown = analyze_video(filepath)
-        except ValueError as exc:
-            return render_template('index.html', error=str(exc))
-        except Exception:
-            app.logger.exception("Media analysis failed")
-            return render_template('index.html', error="Media analysis failed")
-
-    return render_template(
-        'index.html',
-        prediction=prediction,
-        confidence=confidence,
-        file_url=file_url,
-        file_type=file_type,
-        frame_breakdown=frame_breakdown
-    )
-
-
-@app.route("/health")
-def health():
-    return {"status": "ok"}, 200
-
-
-@app.errorhandler(413)
-def request_too_large(_error):
+def render_page(
+    *,
+    prediction: str | None = None,
+    confidence: float | None = None,
+    file_type: str | None = None,
+    file_url: str | None = None,
+    frame_breakdown: list[dict[str, Any]] | None = None,
+    error: str | None = None,
+    report_json: dict[str, Any] | None = None,
+) -> str:
     return render_template(
         "index.html",
-        error="File is too large. The maximum size is 25 MB.",
-    ), 413
-
-
-if __name__ == '__main__':
-    UPLOAD_FOLDER.mkdir(parents=True, exist_ok=True)
-    app.run(
-        host=os.environ.get("HOST", "0.0.0.0"),
-        port=int(os.environ.get("PORT", "5000")),
-        debug=os.environ.get("FLASK_DEBUG", "0") == "1",
+        prediction=prediction,
+        confidence=confidence,
+        file_type=file_type,
+        file_url=file_url,
+        frame_breakdown=frame_breakdown or [],
+        error=error,
+        report_json=report_json,
+        engine_ready=classifier is not None,
     )
+
+
+@app.errorhandler(RequestEntityTooLarge)
+def handle_large_upload(_error: RequestEntityTooLarge) -> tuple[str, int]:
+    return render_page(error="That file is over the 50 MB upload limit."), 413
+
+
+@app.context_processor
+def inject_site_url() -> dict[str, str]:
+    return {"site_url": PUBLIC_SITE_URL}
+
+
+@app.route("/robots.txt")
+def robots_txt() -> Response:
+    content = f"User-agent: *\nAllow: /\nSitemap: {PUBLIC_SITE_URL}/sitemap.xml\n"
+    return Response(content, mimetype="text/plain")
+
+
+@app.route("/sitemap.xml")
+def sitemap_xml() -> Response:
+    content = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+        f"<url><loc>{PUBLIC_SITE_URL}/</loc></url>"
+        "</urlset>"
+    )
+    return Response(content, mimetype="application/xml")
+
+
+@app.route("/", methods=["GET", "POST"])
+def home() -> str | tuple[str, int]:
+    if request.method == "GET":
+        return render_page()
+
+    uploaded_file = request.files.get("media")
+    if uploaded_file is None or not uploaded_file.filename:
+        return render_page(error="Choose an image or video file to scan."), 400
+
+    safe_name = secure_filename(uploaded_file.filename)
+    suffix = Path(safe_name).suffix.casefold()
+    if not safe_name or suffix not in ALLOWED_EXTENSIONS:
+        return render_page(
+            error="Unsupported file type. Upload JPG, PNG, WEBP, MP4, AVI, MOV, or MKV."
+        ), 400
+
+    stored_name = f"{uuid.uuid4().hex}_{safe_name}"
+    saved_path = UPLOAD_FOLDER / stored_name
+
+    try:
+        uploaded_file.save(saved_path)
+        frame_breakdown: list[dict[str, Any]] = []
+        if suffix in IMAGE_EXTENSIONS:
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", Image.DecompressionBombWarning)
+                with Image.open(saved_path) as image:
+                    is_fake, _label, confidence = classify_pil_image(image)
+            file_type = "Image"
+        elif suffix in VIDEO_EXTENSIONS:
+            is_fake, confidence, frame_breakdown = classify_video(saved_path)
+            file_type = "Video"
+        else:
+            raise ValueError("Unsupported media type.")
+
+        prediction = verdict_for(is_fake)
+        file_url = url_for("static", filename=f"uploads/{stored_name}")
+        digest = hashlib.sha256()
+        with saved_path.open("rb") as media_file:
+            for chunk in iter(lambda: media_file.read(1024 * 1024), b""):
+                digest.update(chunk)
+        report_json = {
+            "platform": "Trufy AI",
+            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "scan_id": f"{digest.hexdigest()}:{prediction}",
+            "media_type": file_type,
+            "prediction": prediction,
+            "confidence_percent": confidence,
+            "risk_level": "HIGH RISK" if is_fake else "LOW RISK",
+            "frame_breakdown": frame_breakdown,
+        }
+        return render_page(
+            prediction=prediction,
+            confidence=confidence,
+            file_type=file_type,
+            file_url=file_url,
+            frame_breakdown=frame_breakdown,
+            report_json=report_json,
+        )
+    except (
+        UnidentifiedImageError,
+        Image.DecompressionBombError,
+        Image.DecompressionBombWarning,
+        OSError,
+        cv2.error,
+        ValueError,
+        RuntimeError,
+    ) as exc:
+        app.logger.warning("Media scan failed for %s: %s", safe_name, exc)
+        try:
+            saved_path.unlink(missing_ok=True)
+        except OSError:
+            app.logger.exception("Unable to remove the failed upload %s.", stored_name)
+        if classifier is None:
+            message = "The AI detection model is unavailable. Please try again later."
+        else:
+            message = str(exc) or "The file could not be analyzed."
+        return render_page(error=message), 422
+    except Exception:
+        app.logger.exception("Unexpected media scan failure for %s.", safe_name)
+        try:
+            saved_path.unlink(missing_ok=True)
+        except OSError:
+            app.logger.exception("Unable to remove the failed upload %s.", stored_name)
+        return render_page(error="An unexpected error occurred during the scan."), 500
+
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port, debug=False)

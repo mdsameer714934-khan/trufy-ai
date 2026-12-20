@@ -1,6 +1,7 @@
-﻿venv/
+venv/
 __pycache__/
 *.pyc
+*.pyo
 .vscode/
-static/uploads/*
-!static/uploads/.gitkeep
+static/uploads/
+.env

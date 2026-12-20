@@ -1,9 +1,6 @@
-﻿flask
-gunicorn
-waitress
-gradio
-spaces
+flask
+pillow
 transformers
 torch
-pillow
 opencv-python-headless
+gunicorn
