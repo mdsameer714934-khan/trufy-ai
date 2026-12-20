@@ -49,10 +49,10 @@ try:
     torch.set_num_threads(1)
     try:
         torch.set_num_interop_threads(1)
-    except RuntimeError:
+    except RuntimeError as exc:
         app.logger.warning(
-            "Unable to change Torch inter-op threads after startup; using the current setting.",
-            exc_info=True,
+            "Unable to change Torch inter-op threads after startup; using the current setting: %s",
+            exc,
         )
     classifier = pipeline(
         "image-classification", model="umm-maybe/AI-image-detector"
