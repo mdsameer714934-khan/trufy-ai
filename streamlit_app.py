@@ -202,13 +202,13 @@ with upload_col:
             )
             suffix = Path(uploaded_file.name).suffix.casefold()
             if suffix in backend.IMAGE_EXTENSIONS:
-                st.image(uploaded_file.getvalue(), use_container_width=True)
+                st.image(uploaded_file.getvalue(), width="stretch")
             elif suffix in backend.VIDEO_EXTENSIONS:
                 st.video(uploaded_file.getvalue())
         run_scan = st.button(
             "Run Trufy Scan",
             type="primary",
-            use_container_width=True,
+            width="stretch",
             disabled=uploaded_file is None,
         )
 
@@ -271,7 +271,7 @@ with report_col:
                         }
                         for frame in report["frame_breakdown"]
                     ],
-                    use_container_width=True,
+                    width="stretch",
                     hide_index=True,
                 )
             json_report = {
@@ -284,7 +284,7 @@ with report_col:
                 data=json.dumps(json_report, indent=2),
                 file_name="trufy-ai-report.json",
                 mime="application/json",
-                use_container_width=True,
+                width="stretch",
             )
         else:
             st.info("Upload a supported file and run a scan to see the forensic report.")
@@ -303,7 +303,7 @@ if history:
             }
             for item in history
         ],
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
     )
     if st.button("Clear session history"):
