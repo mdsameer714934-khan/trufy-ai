@@ -170,7 +170,10 @@ def analyze_media(uploaded_file) -> dict:
 
 
 def reset_scan() -> None:
-    for key in ("scan_upload", "latest_report", "latest_filename", "latest_file_size"):
+    upload_version = st.session_state.get("upload_version", 0)
+    st.session_state.pop(f"scan_upload_{upload_version}", None)
+    st.session_state["upload_version"] = upload_version + 1
+    for key in ("latest_report", "latest_filename", "latest_file_size"):
         st.session_state.pop(key, None)
 
 
@@ -195,12 +198,13 @@ with upload_col:
     with st.container(border=True):
         st.subheader("1. Smart upload studio")
         st.caption("Images: JPG, PNG, WEBP · Video: MP4, AVI, MOV, MKV · Up to 50 MB")
+        upload_version = st.session_state.setdefault("upload_version", 0)
         uploaded_file = st.file_uploader(
             "Choose an image or video",
             type=ALLOWED_TYPES,
             accept_multiple_files=False,
             help="Your media is analyzed for this session and is not added to a public gallery.",
-            key="scan_upload",
+            key=f"scan_upload_{upload_version}",
         )
         current_upload = (
             (uploaded_file.name, uploaded_file.size) if uploaded_file is not None else None
